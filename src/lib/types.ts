@@ -63,7 +63,7 @@ export type ModuleId =
   | 'dima-admin'
   | 'content-creator'
 
-export type UserRole = 'CLIENT' | 'AFFILIATE' | 'SUPPLIER' | 'COURIER' | 'PARTNER' | 'ADMIN'
+export type UserRole = 'CLIENT' | 'AFFILIATE' | 'SOPER' | 'SUPPLIER' | 'COURIER' | 'PARTNER' | 'ADMIN' | 'SADMIN'
 
 export interface DemoUser {
   id: string

@@ -5,16 +5,20 @@ import { useSession, signOut } from 'next-auth/react'
 import {
   Search, ShoppingCart, ChevronDown, User, LogIn, UserPlus, LogOut, Menu, X,
   Home, Users, Store, Building2, Phone, Sparkles, Loader2, Settings,
-  LayoutDashboard, Truck, Mail, Megaphone, ClipboardList, Rocket, Zap, Globe, MapPin, Grid3x3, PiggyBank, Network, HandCoins, Bell, DollarSign, Package, ShoppingBag, CreditCard, Bike, LayoutGrid, Newspaper, Book, Tag, Award, Calendar,
+  LayoutDashboard, Truck, Mail, Megaphone, ClipboardList, Rocket, Zap, Globe, MapPin, Grid3x3, PiggyBank, Network, HandCoins, Bell, DollarSign, Package, ShoppingBag, CreditCard, Bike, LayoutGrid, Newspaper, Book, Tag, Award, Calendar, Plus,
   Filter, FileText, BrainCircuit, ClipboardCheck, MessageSquare, Star, CalendarClock, Inbox, GraduationCap, MessagesSquare, Hotel, Wallet, Bot, ShieldCheck, PenTool,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuGroup,
 } from '@/components/ui/dropdown-menu'
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog'
 import { useAppStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import type { UserRole, ModuleId } from '@/lib/types'
@@ -53,6 +57,7 @@ export function TopNav() {
   const [catOpen, setCatOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [emprendimientoOpen, setEmprendimientoOpen] = useState(false)
   const catRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -295,7 +300,7 @@ export function TopNav() {
             {displayUser?.role === 'COURIER' && (
               <button onClick={() => setModule('courier-app')} className={cn('flex items-center gap-1.5 px-3 py-2 text-sm font-bold rounded-md transition-colors', activeModule === 'courier-app' ? 'text-primary bg-primary/10' : 'text-primary hover:bg-primary/5')}><Bike className="size-4" />Mi App Delta</button>
             )}
-            {(displayUser?.role === 'ADMIN' || displayUser?.role === 'SUPPLIER') && (
+            {(displayUser?.role === 'ADMIN' || displayUser?.role === 'SADMIN' || displayUser?.role === 'SUPPLIER') && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className={cn('flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-md transition-colors', ['dima','embudos','facturacion','ai-hub','formularios','encuestas','resenas','citas','bandeja','cursos','chat','reservas','reservas-admin','bag-investment'].includes(activeModule) ? 'text-primary bg-primary/10' : 'text-foreground hover:text-primary hover:bg-muted/60')}><BrainCircuit className="size-4" />CRM Hub<ChevronDown className="size-3" /></button>
@@ -308,11 +313,11 @@ export function TopNav() {
                   <DropdownMenuItem onClick={() => setModule('dima')}><Bot className="size-4 mr-2 text-muted-foreground" /> Dima · Mi cuenta (backoffice)</DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">Ventas</DropdownMenuLabel>
-                  {displayUser?.role === 'ADMIN' && (
+                  {displayUser?.role === 'ADMIN' || displayUser?.role === 'SADMIN' && (
                     <DropdownMenuItem onClick={() => setModule('embudos')}><Filter className="size-4 mr-2" /> Embudos de Venta</DropdownMenuItem>
                   )}
                   <DropdownMenuItem onClick={() => setModule('facturacion')}><FileText className="size-4 mr-2" /> Facturación + Pagos</DropdownMenuItem>
-                  {displayUser?.role === 'ADMIN' && (
+                  {displayUser?.role === 'ADMIN' || displayUser?.role === 'SADMIN' && (
                     <DropdownMenuItem onClick={() => setModule('citas')}><CalendarClock className="size-4 mr-2" /> Citas / Calendario</DropdownMenuItem>
                   )}
                   <DropdownMenuItem onClick={() => setModule('bandeja')}><Inbox className="size-4 mr-2" /> Bandeja Unificada</DropdownMenuItem>
@@ -322,10 +327,10 @@ export function TopNav() {
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">Marketing</DropdownMenuLabel>
                   <DropdownMenuItem onClick={() => setModule('ai-hub')}><BrainCircuit className="size-4 mr-2" /> Centro de IA</DropdownMenuItem>
-                  {displayUser?.role === 'ADMIN' && (
+                  {displayUser?.role === 'ADMIN' || displayUser?.role === 'SADMIN' && (
                     <DropdownMenuItem onClick={() => setModule('formularios')}><ClipboardCheck className="size-4 mr-2" /> Formularios</DropdownMenuItem>
                   )}
-                  {displayUser?.role === 'ADMIN' && (
+                  {displayUser?.role === 'ADMIN' || displayUser?.role === 'SADMIN' && (
                     <DropdownMenuItem onClick={() => setModule('encuestas')}><MessageSquare className="size-4 mr-2" /> Encuestas</DropdownMenuItem>
                   )}
                   <DropdownMenuItem onClick={() => setModule('resenas')}><Star className="size-4 mr-2" /> Reseñas</DropdownMenuItem>
@@ -335,7 +340,7 @@ export function TopNav() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            {displayUser?.role === 'ADMIN' && (
+            {(displayUser?.role === 'ADMIN' || displayUser?.role === 'SADMIN') && (
               <>
                 <div className="w-px h-5 bg-border mx-1" />
                 <DropdownMenu>
@@ -346,6 +351,7 @@ export function TopNav() {
                     <DropdownMenuLabel className="text-primary font-bold">Panel de administración</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={() => setModule('dashboard')}><LayoutDashboard className="size-4 mr-2" /> Dashboard</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setEmprendimientoOpen(true)}><Plus className="size-4 mr-2" /> Nuevo Emprendimiento</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setModule('alertas')}><Bell className="size-4 mr-2" /> Alertas y Pedidos</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setModule('ofertas-admin')}><Tag className="size-4 mr-2" /> Ofertas (aprobar)</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setModule('cpa-admin')}><Award className="size-4 mr-2" /> Tareas CPA (admin)</DropdownMenuItem>
@@ -421,13 +427,13 @@ export function TopNav() {
               {navItem('Planes', 'planes', CreditCard)}
               {navItem('Proveedor', 'suppliers', Store)}
               {/* Dima PWA pública - redirige a /dima */}
-              {displayUser?.role === 'ADMIN' && navItem('CRM Hub · Embudos', 'embudos', Filter)}
+              {displayUser?.role === 'ADMIN' || displayUser?.role === 'SADMIN' && navItem('CRM Hub · Embudos', 'embudos', Filter)}
               {navItem('CRM Hub · Facturación', 'facturacion', FileText)}
               {navItem('CRM Hub · Centro IA', 'ai-hub', BrainCircuit)}
-              {displayUser?.role === 'ADMIN' && navItem('CRM Hub · Formularios', 'formularios', ClipboardCheck)}
-              {displayUser?.role === 'ADMIN' && navItem('CRM Hub · Encuestas', 'encuestas', MessageSquare)}
+              {displayUser?.role === 'ADMIN' || displayUser?.role === 'SADMIN' && navItem('CRM Hub · Formularios', 'formularios', ClipboardCheck)}
+              {displayUser?.role === 'ADMIN' || displayUser?.role === 'SADMIN' && navItem('CRM Hub · Encuestas', 'encuestas', MessageSquare)}
               {navItem('CRM Hub · Reseñas', 'resenas', Star)}
-              {displayUser?.role === 'ADMIN' && navItem('CRM Hub · Citas', 'citas', CalendarClock)}
+              {displayUser?.role === 'ADMIN' || displayUser?.role === 'SADMIN' && navItem('CRM Hub · Citas', 'citas', CalendarClock)}
               {navItem('CRM Hub · Bandeja', 'bandeja', Inbox)}
               {navItem('CRM Hub · Cursos', 'cursos', GraduationCap)}
               {navItem('CRM Hub · Chat', 'chat', MessagesSquare)}
@@ -445,10 +451,171 @@ export function TopNav() {
         defaultRole={registerRole}
       />
 
+      <NuevoEmprendimientoDialog open={emprendimientoOpen} onOpenChange={setEmprendimientoOpen} />
+
       <style jsx global>{`
         .marquee-track { white-space: nowrap; animation: marquee 40s linear infinite; }
         @keyframes marquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
       `}</style>
     </>
+  )
+}
+
+// ===================== Asistente: Nuevo Emprendimiento =====================
+function NuevoEmprendimientoDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const toast = useAppStore((s) => s.toast)
+  const [form, setForm] = useState({
+    companyName: '',
+    name: '',
+    email: '',
+    phone: '',
+    city: 'Guayaquil',
+    address: '',
+    category: 'Víveres',
+    role: 'SUPPLIER' as 'SUPPLIER' | 'SADMIN',
+    sponsorEmail: '',
+    createWebsite: true,
+  })
+  const [saving, setSaving] = useState(false)
+  const [result, setResult] = useState<any>(null)
+
+  const submit = async () => {
+    if (!form.companyName.trim() || !form.email.trim() || !form.name.trim()) {
+      toast('Nombre del emprendimiento, nombre del encargado y email son obligatorios', 'error')
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await fetch('/api/dima/create-emprendimiento', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast(data?.error || 'Error al crear emprendimiento', 'error')
+        return
+      }
+      setResult(data)
+      toast(`✓ Emprendimiento "${form.companyName}" creado exitosamente`, 'success')
+    } catch {
+      toast('Error de red', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const close = () => {
+    setResult(null)
+    setForm({
+      companyName: '', name: '', email: '', phone: '', city: 'Guayaquil',
+      address: '', category: 'Víveres', role: 'SUPPLIER', sponsorEmail: '', createWebsite: true,
+    })
+    onOpenChange(false)
+  }
+
+  const CATEGORIES = ['Víveres', 'Restaurantes', 'Servicios', 'Ropa', 'Electrónica', 'Cosméticos', 'Juguetes', 'Papelería', 'Bazar', 'Comida', 'Salud', 'Educación', 'Otro']
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && close()}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Plus className="size-5 text-primary" /> Nuevo Emprendimiento
+          </DialogTitle>
+          <DialogDescription>
+            Crea un nuevo emprendimiento con su encargado, sitio web y backoffice completo.
+          </DialogDescription>
+        </DialogHeader>
+
+        {result ? (
+          // Resultado exitoso
+          <div className="space-y-4">
+            <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-center">
+              <p className="text-2xl mb-1">✓</p>
+              <p className="font-semibold text-emerald-900">¡Emprendimiento creado!</p>
+            </div>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-muted-foreground">Empresa:</span><span className="font-medium">{result.emprendimiento?.companyName}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Encargado:</span><span className="font-medium">{result.emprendimiento?.encargado?.name}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Email:</span><span className="font-mono text-xs">{result.emprendimiento?.encargado?.email}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Contraseña:</span><span className="font-mono text-xs">{result.emprendimiento?.credentials?.password}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Rol:</span><span className="font-medium">{result.emprendimiento?.encargado?.role}</span></div>
+              {result.emprendimiento?.website && (
+                <div className="flex justify-between"><span className="text-muted-foreground">Sitio web:</span><a href={result.emprendimiento.website.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline text-xs">/w/{result.emprendimiento.website.slug}</a></div>
+              )}
+            </div>
+            <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
+              {result.instrucciones?.map((ins: string, i: number) => (
+                <p key={i}>{ins}</p>
+              ))}
+            </div>
+            <Button onClick={close} className="w-full">Cerrar</Button>
+          </div>
+        ) : (
+          // Formulario
+          <div className="space-y-3">
+            <div>
+              <Label className="text-xs">Nombre del emprendimiento *</Label>
+              <Input value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} placeholder="Ej: Diprovital" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs">Nombre del encargado *</Label>
+                <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ej: Eduardo Melo" />
+              </div>
+              <div>
+                <Label className="text-xs">Email del encargado *</Label>
+                <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="ej: diprovital@dimarclub.com" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs">Teléfono</Label>
+                <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="099999999" />
+              </div>
+              <div>
+                <Label className="text-xs">Ciudad</Label>
+                <Input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Guayaquil" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs">Categoría</Label>
+                <select className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+                  {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <Label className="text-xs">Rol del encargado</Label>
+                <select className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'SUPPLIER' | 'SADMIN' })}>
+                  <option value="SUPPLIER">SUPPLIER (proveedor — maneja su backoffice)</option>
+                  <option value="SADMIN">SADMIN (socio administrador — acceso admin)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs">Dirección</Label>
+              <Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="Av. Principal 123" />
+            </div>
+            <div>
+              <Label className="text-xs">Email del patrocinador (opcional)</Label>
+              <Input type="email" value={form.sponsorEmail} onChange={(e) => setForm({ ...form, sponsorEmail: e.target.value })} placeholder="admin@dimarclub.com" />
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={form.createWebsite} onChange={(e) => setForm({ ...form, createWebsite: e.target.checked })} className="rounded" />
+              Crear sitio web automáticamente (Web Express)
+            </label>
+
+            <div className="flex gap-2 pt-2">
+              <Button variant="outline" onClick={close} className="flex-1">Cancelar</Button>
+              <Button onClick={submit} disabled={saving} className="flex-1">
+                {saving ? <><Loader2 className="size-4 mr-1.5 animate-spin" /> Creando…</> : <><Plus className="size-4 mr-1.5" /> Crear emprendimiento</>}
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }

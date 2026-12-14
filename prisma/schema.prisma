@@ -18,7 +18,7 @@ model User {
   name       String
   phone      String?
   password   String   @default("dimar123")
-  role       String   @default("CLIENT") // CLIENT, AFFILIATE, SUPPLIER, COURIER, PARTNER, ADMIN
+  role       String   @default("CLIENT") // CLIENT, AFFILIATE, SOPER, SUPPLIER, COURIER, PARTNER, ADMIN, SADMIN
   avatarUrl  String?
   city       String?
   address    String?

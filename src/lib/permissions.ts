@@ -3,9 +3,11 @@ import type { ModuleId, UserRole } from './types'
 
 export const ROLE_MODULES: Record<UserRole, ModuleId[] | '*'> = {
   ADMIN: '*',
+  SADMIN: '*',
 
   CLIENT: ['impulsepymes360', 'marketplace', 'affiliates', 'benefits', 'grid', 'bag-plan', 'publibags', 'planes', 'fuerza-delta', 'dimarclub', 'cooperativa', 'affiliate-backoffice', 'alertas', 'directorio', 'ofertas', 'cpa-tasks', 'album', 'presentacion', 'ai-hub', 'cursos', 'reservas', 'bag-investment', 'dima'],
   AFFILIATE: ['impulsepymes360', 'marketplace', 'affiliates', 'benefits', 'social-bio', 'grid', 'bag-plan', 'publibags', 'planes', 'fuerza-delta', 'dimarclub', 'cooperativa', 'affiliate-backoffice', 'alertas', 'directorio', 'ofertas', 'cpa-tasks', 'album', 'presentacion', 'ai-hub', 'cursos', 'reservas', 'bag-investment', 'dima'],
+  SOPER: ['impulsepymes360', 'marketplace', 'affiliates', 'benefits', 'social-bio', 'grid', 'bag-plan', 'publibags', 'planes', 'fuerza-delta', 'dimarclub', 'cooperativa', 'affiliate-backoffice', 'alertas', 'directorio', 'ofertas', 'cpa-tasks', 'album', 'presentacion', 'ai-hub', 'cursos', 'reservas', 'bag-investment', 'dima', 'courier-app', 'fuerza'],
   SUPPLIER: ['impulsepymes360', 'marketplace', 'suppliers', 'logistics', 'web-express', 'publibags', 'bag-plan', 'planes', 'fuerza-delta', 'directorio', 'social', 'social-studio', 'social-bio', 'social-automation', 'impulse', 'impulse-wizard', 'grid', 'supplier-backoffice', 'alertas', 'ofertas', 'cpa-tasks', 'album', 'presentacion', 'embudos', 'facturacion', 'ai-hub', 'formularios', 'encuestas', 'resenas', 'citas', 'bandeja', 'cursos', 'chat', 'reservas', 'reservas-admin', 'bag-investment', 'dima'],
   COURIER: ['marketplace', 'courier-app', 'fuerza'],
   PARTNER: ['impulsepymes360', 'marketplace', 'partners', 'benefits', 'bag-plan', 'publibags', 'planes', 'fuerza-delta', 'dimarclub', 'cooperativa', 'partner-backoffice', 'directorio', 'ofertas', 'cpa-tasks', 'album', 'presentacion', 'ai-hub', 'cursos', 'reservas', 'bag-investment', 'dima'],
@@ -23,10 +25,12 @@ export function canAccessModule(role: UserRole | undefined, moduleId: ModuleId):
 export function defaultModuleForRole(role: UserRole): ModuleId {
   switch (role) {
     case 'ADMIN': return 'dashboard'
+    case 'SADMIN': return 'dashboard'
     case 'SUPPLIER': return 'supplier-backoffice'
     case 'COURIER': return 'courier-app'
     case 'PARTNER': return 'partner-backoffice'
     case 'AFFILIATE': return 'affiliate-backoffice'
+    case 'SOPER': return 'affiliate-backoffice'
     case 'CLIENT': return 'affiliate-backoffice'
     default: return 'marketplace'
   }

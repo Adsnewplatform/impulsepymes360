@@ -37,22 +37,23 @@ export async function requireSession(): Promise<SessionUser | NextResponse> {
 /**
  * Requiere sesión Y un rol específico (o uno de varios).
  * Retorna 401 (sin sesión) o 403 (rol insuficiente).
+ * ADMIN y SADMIN siempre tienen acceso a todo.
  */
 export async function requireRole(...roles: string[]): Promise<SessionUser | NextResponse> {
   const user = await getSessionUser()
   if (!user) {
     return NextResponse.json({ error: 'No autorizado. Inicia sesión.' }, { status: 401 })
   }
-  // ADMIN siempre tiene acceso
-  if (user.role === 'ADMIN' || roles.includes(user.role)) {
+  // ADMIN y SADMIN siempre tienen acceso
+  if (user.role === 'ADMIN' || user.role === 'SADMIN' || roles.includes(user.role)) {
     return user
   }
   return NextResponse.json({ error: 'Permisos insuficientes.' }, { status: 403 })
 }
 
 /**
- * Verifica si el usuario es dueño del recurso o es admin.
+ * Verifica si el usuario es dueño del recurso o es admin/sadmin.
  */
 export function isOwnerOrAdmin(user: SessionUser, ownerId: string): boolean {
-  return user.role === 'ADMIN' || user.id === ownerId
+  return user.role === 'ADMIN' || user.role === 'SADMIN' || user.id === ownerId
 }
