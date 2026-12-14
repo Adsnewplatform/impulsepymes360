@@ -72,7 +72,6 @@ export function SupplierBackofficeModule() {
           <TabsTrigger value="overview" className="flex-1 min-w-[80px]"><Store className="size-4 md:mr-1.5" /><span className="hidden md:inline">Resumen</span></TabsTrigger>
           <TabsTrigger value="marketing" className="flex-1 min-w-[80px]"><Megaphone className="size-4 md:mr-1.5" /><span className="hidden md:inline">Marketing</span></TabsTrigger>
           <TabsTrigger value="logistics" className="flex-1 min-w-[80px]"><Truck className="size-4 md:mr-1.5" /><span className="hidden md:inline">Logística</span></TabsTrigger>
-          <TabsTrigger value="tasks" className="flex-1 min-w-[80px]"><CheckCircle2 className="size-4 md:mr-1.5" /><span className="hidden md:inline">Tareas</span></TabsTrigger>
           <TabsTrigger value="tools" className="flex-1 min-w-[80px]"><Zap className="size-4 md:mr-1.5" /><span className="hidden md:inline">Herramientas</span></TabsTrigger>
           <TabsTrigger value="ofertas" className="flex-1 min-w-[80px]"><Tag className="size-4 md:mr-1.5" /><span className="hidden md:inline">Creador de Ofertas</span></TabsTrigger>
           <TabsTrigger value="cpa" className="flex-1 min-w-[80px]"><Award className="size-4 md:mr-1.5" /><span className="hidden md:inline">Creador de Tareas CPA</span></TabsTrigger>
@@ -86,7 +85,6 @@ export function SupplierBackofficeModule() {
         <TabsContent value="overview" className="mt-4"><OverviewTab /></TabsContent>
         <TabsContent value="marketing" className="mt-4"><MarketingTab /></TabsContent>
         <TabsContent value="logistics" className="mt-4"><LogisticsTab /></TabsContent>
-        <TabsContent value="tasks" className="mt-4"><TasksTab /></TabsContent>
         <TabsContent value="tools" className="mt-4"><ToolsTab /></TabsContent>
         <TabsContent value="ofertas" className="mt-4"><OfertasTab /></TabsContent>
         <TabsContent value="cpa" className="mt-4"><CpaTab /></TabsContent>
@@ -802,11 +800,6 @@ function MarketingTab() {
       </Card>
     </div>
   )
-}
-
-// ============ TAREAS ============
-function TasksTab() {
-  return <OnboardingTasksPanel title="Tareas del bolso" subtitle="Completa las 6 tareas para recibir bolso + álbum + sticker" />
 }
 
 // ============ LOGÍSTICA (solicitar servicio de envío) ============
