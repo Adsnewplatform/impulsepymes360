@@ -15,6 +15,7 @@ interface PublicSiteData {
   heroTitle: string | null
   heroSubtitle: string | null
   heroImageUrl: string | null
+  heroVideoUrl: string | null
   aboutText: string | null
   contactEmail: string | null
   contactPhone: string | null
@@ -111,6 +112,22 @@ export function PublicWebsiteView({ site, products }: { site: PublicSiteData; pr
             <a href="#productos" className="px-6 py-3 rounded-lg text-white font-medium" style={{ background: primary }}>Ver productos</a>
             <a href="#contacto" className="px-6 py-3 rounded-lg border-2 font-medium" style={{ borderColor: primary, color: primary }}>Contactar</a>
           </div>
+          {/* Video de YouTube (si existe) */}
+          {site.heroVideoUrl && (() => {
+            const ytId = site.heroVideoUrl!.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})/)?.[1]
+            return ytId ? (
+              <div className="mt-10 relative w-full max-w-2xl mx-auto" style={{ aspectRatio: '16/9' }}>
+                <iframe
+                  src={`https://www.youtube.com/embed/${ytId}`}
+                  title={site.heroTitle || provider.companyName}
+                  className="absolute inset-0 w-full h-full rounded-xl"
+                  frameBorder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            ) : null
+          })()}
         </section>
       ) : (
         <section className="relative overflow-hidden">
@@ -133,6 +150,22 @@ export function PublicWebsiteView({ site, products }: { site: PublicSiteData; pr
                 </a>
               </div>
             </div>
+            {/* Video de YouTube (si existe) */}
+            {site.heroVideoUrl && (() => {
+              const ytId = site.heroVideoUrl!.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})/)?.[1]
+              return ytId ? (
+                <div className="mt-10 relative w-full max-w-2xl" style={{ aspectRatio: '16/9' }}>
+                  <iframe
+                    src={`https://www.youtube.com/embed/${ytId}`}
+                    title={site.heroTitle || provider.companyName}
+                    className="absolute inset-0 w-full h-full rounded-xl shadow-lg"
+                    frameBorder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              ) : null
+            })()}
           </div>
         </section>
       )}
