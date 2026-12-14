@@ -1,8 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireSession, isOwnerOrAdmin } from '@/lib/security/auth'
+import { publishToFacebookPage } from '@/lib/services/facebook'
 
-// Publicar (o simular publicación) de un post programado/draft
+/**
+ * POST /api/social/posts/publish/[id]
+ *
+ * Publica un post en la Página de Facebook de Dimarclub usando la
+ * Meta Graph API (publicación REAL).
+ *
+ * Flujo:
+ * 1. Busca el post y sus cuentas asociadas
+ * 2. Valida permisos (dueño del post o admin)
+ * 3. Llama a publishToFacebookPage() que hace el POST a la API de Facebook
+ * 4. Si se publicó: marca como PUBLISHED con el permalink real
+ * 5. Si falló: retorna el error sin cambiar el estado del post
+ */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireSession()
   if (auth instanceof NextResponse) return auth
@@ -13,28 +26,70 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'No autorizado' }, { status: 403 })
   }
 
-  // Simular publicación: generar métricas aleatorias y marcar como PUBLISHED
-  const reach = Math.floor(Math.random() * 8000) + 500
+  if (post.status === 'PUBLISHED') {
+    return NextResponse.json({ error: 'El post ya fue publicado' }, { status: 400 })
+  }
+
+  // El mensaje del post es el caption
+  const message = post.caption
+
+  // Extraer la primera imagen de mediaUrls (si existe)
+  let imageUrl: string | null = null
+  if (post.mediaUrls) {
+    try {
+      const urls = JSON.parse(post.mediaUrls) as string[]
+      if (Array.isArray(urls) && urls.length > 0) {
+        imageUrl = urls[0]
+      }
+    } catch {
+      // mediaUrls no es un JSON array válido
+    }
+  }
+
+  // Publicar en Facebook
+  const result = await publishToFacebookPage(message, imageUrl)
+
+  if (!result.success) {
+    return NextResponse.json(
+      {
+        error: 'No se pudo publicar en Facebook',
+        detail: result.error,
+        hint: 'Verifica que el token de la página no haya expirado (dura 60 días).',
+      },
+      { status: 502 }
+    )
+  }
+
+  // Marcar como publicado con el permalink real
   const updated = await db.socialPost.update({
     where: { id },
     data: {
       status: 'PUBLISHED',
       publishedAt: new Date(),
-      reach,
-      likes: Math.floor(reach * (0.03 + Math.random() * 0.05)),
-      comments: Math.floor(reach * (0.005 + Math.random() * 0.01)),
-      shares: Math.floor(reach * (0.01 + Math.random() * 0.02)),
-      clicks: Math.floor(reach * (0.02 + Math.random() * 0.03)),
-      attributedOrders: Math.floor(Math.random() * 8),
-      attributedRevenue: Math.random() * 400,
+      reach: 0, // las métricas reales se obtienen después
+      likes: 0,
+      comments: 0,
+      shares: 0,
+      clicks: 0,
+      attributedOrders: 0,
+      attributedRevenue: 0,
     },
   })
 
-  // Marcar cada cuenta como publicada con permalink simulado
+  // Marcar cada cuenta asociada con el permalink real
   for (const pa of post.accounts) {
-    const permalink = `https://${(await db.socialAccount.findUnique({ where: { id: pa.accountId } }))?.platform.toLowerCase()}.com/dimarclub/post${id.slice(-6)}`
-    await db.socialPostAccount.update({ where: { id: pa.id }, data: { status: 'PUBLISHED', permalink } })
+    await db.socialPostAccount
+      .update({
+        where: { id: pa.id },
+        data: { status: 'PUBLISHED', permalink: result.permalinkUrl },
+      })
+      .catch(() => null)
   }
 
-  return NextResponse.json(updated)
+  return NextResponse.json({
+    ...updated,
+    facebookPostId: result.postId,
+    facebookPermalink: result.permalinkUrl,
+    message: '¡Publicado exitosamente en Facebook!',
+  })
 }
