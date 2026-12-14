@@ -795,8 +795,22 @@ function MarketingTab() {
   const [products, setProducts] = useState<any[]>([])
   const [shareUrl, setShareUrl] = useState('')
 
+  // Email marketing state
+  const [emailForm, setEmailForm] = useState({
+    subject: '',
+    content: '',
+    recipients: 'ALL' as 'ALL' | 'CLIENTS' | 'AFFILIATES' | 'SUPPLIERS' | 'PARTNERS' | 'ADMINS',
+  })
+  const [sendingEmail, setSendingEmail] = useState(false)
+  const [emailPreview, setEmailPreview] = useState(false)
+  const [memberCounts, setMemberCounts] = useState<{ total: number; clients: number; affiliates: number; suppliers: number; partners: number; admins: number } | null>(null)
+
   useEffect(() => {
     fetch('/api/products?limit=10').then((r) => r.json()).then(setProducts).catch(() => setProducts([]))
+    // Cargar conteos de miembros para los filtros
+    fetch('/api/suppliers/email').then((r) => r.ok ? r.json() : null).then((d) => {
+      if (d?.counts) setMemberCounts(d.counts)
+    }).catch(() => {})
   }, [])
 
   const shareProduct = (product: any) => {
@@ -812,8 +826,123 @@ function MarketingTab() {
     window.open(`https://wa.me/?text=${encodeURIComponent(text + ' ' + url)}`, '_blank')
   }
 
+  const sendEmail = async () => {
+    if (!emailForm.subject.trim() || !emailForm.content.trim()) {
+      toast('El asunto y el contenido son obligatorios', 'error')
+      return
+    }
+    setSendingEmail(true)
+    try {
+      const res = await fetch('/api/suppliers/email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(emailForm),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast(data?.error || 'Error al enviar el email', 'error')
+        return
+      }
+      toast(`✓ ${data.message}`, 'success')
+      setEmailForm({ subject: '', content: '', recipients: 'ALL' })
+      setEmailPreview(false)
+    } catch {
+      toast('Error de red al enviar el email', 'error')
+    } finally {
+      setSendingEmail(false)
+    }
+  }
+
+  const recipientLabels: Record<string, string> = {
+    ALL: `Todos (${memberCounts?.total ?? '...'})`,
+    CLIENTS: `Clientes (${memberCounts?.clients ?? '...'})`,
+    AFFILIATES: `Afiliados/Sopers (${memberCounts?.affiliates ?? '...'})`,
+    SUPPLIERS: `Proveedores (${memberCounts?.suppliers ?? '...'})`,
+    PARTNERS: `Socios inversionistas (${memberCounts?.partners ?? '...'})`,
+    ADMINS: `Admins (${memberCounts?.admins ?? '...'})`,
+  }
+
   return (
     <div className="space-y-4">
+      {/* ===== Email Marketing a la comunidad ===== */}
+      <Card className="border-primary/30">
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Send className="size-5 text-primary" /> Email a la comunidad
+          </CardTitle>
+          <CardDescription>
+            Envía un email a los miembros de Dimarclub: clientes, afiliados, proveedores, socios
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Asunto <span className="text-destructive">*</span></Label>
+              <Input
+                value={emailForm.subject}
+                onChange={(e) => setEmailForm({ ...emailForm, subject: e.target.value })}
+                placeholder="Ej: Nueva promoción en Diprovital"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Destinatarios</Label>
+              <select
+                className="w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                value={emailForm.recipients}
+                onChange={(e) => setEmailForm({ ...emailForm, recipients: e.target.value as any })}
+              >
+                {Object.entries(recipientLabels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Mensaje <span className="text-destructive">*</span></Label>
+            <Textarea
+              value={emailForm.content}
+              onChange={(e) => setEmailForm({ ...emailForm, content: e.target.value })}
+              placeholder="Escribe tu mensaje aquí. Puedes usar {nombre} para personalizar con el nombre de cada miembro."
+              rows={5}
+            />
+            <p className="text-xs text-muted-foreground">
+              Usa <code className="bg-muted px-1 rounded">{'{nombre}'}</code> para personalizar con el nombre de cada destinatario.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={sendEmail}
+              disabled={sendingEmail}
+              className="bg-primary hover:bg-primary/90"
+            >
+              {sendingEmail ? (
+                <><Loader2 className="size-4 mr-1.5 animate-spin" /> Enviando…</>
+              ) : (
+                <><Send className="size-4 mr-1.5" /> Enviar email</>
+              )}
+            </Button>
+            <Button variant="outline" onClick={() => setEmailPreview(!emailPreview)}>
+              {emailPreview ? 'Ocultar vista previa' : 'Vista previa'}
+            </Button>
+          </div>
+          {emailPreview && (
+            <div className="rounded-lg border bg-muted/30 p-4">
+              <div className="bg-gradient-to-r from-primary to-accent text-white p-3 rounded-t-lg text-center">
+                <p className="font-bold">Dimarclub</p>
+                <p className="text-xs opacity-80">Mensaje de {currentUser?.name}</p>
+              </div>
+              <div className="bg-white p-4 rounded-b-lg dark:bg-card">
+                <p className="font-semibold text-primary mb-2">{emailForm.subject || '(asunto)'}</p>
+                <p className="text-sm whitespace-pre-wrap">
+                  {emailForm.content.replace(/{nombre}/g, 'Estimado miembro') || '(contenido)'}
+                </p>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ===== Herramientas de marketing ===== */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2"><Megaphone className="size-5 text-primary" /> Herramientas de marketing</CardTitle>
@@ -833,7 +962,7 @@ function MarketingTab() {
           <div>
             <p className="text-sm font-medium mb-3">Compartir productos</p>
             {products.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No tienes productos. Agrega productos desde "Mi Tienda".</p>
+              <p className="text-sm text-muted-foreground">No tienes productos. Agrega productos desde "Productos".</p>
             ) : (
               <div className="space-y-2">
                 {products.slice(0, 5).map((p) => (
@@ -855,7 +984,6 @@ function MarketingTab() {
           <div className="grid md:grid-cols-2 gap-3">
             <Button variant="outline" className="justify-start" onClick={() => setModule('social-studio')}><Megaphone className="size-4 mr-2" /> Content Studio IA (generar posts)</Button>
             <Button variant="outline" className="justify-start" onClick={() => setModule('social')}><TrendingUp className="size-4 mr-2" /> Social Dashboard</Button>
-            <Button variant="outline" className="justify-start" onClick={() => setModule('email')}><MessageSquare className="size-4 mr-2" /> Email Marketing</Button>
             <Button variant="outline" className="justify-start" onClick={() => setModule('grid')}><QrCode className="size-4 mr-2" /> Grid publicitario</Button>
           </div>
         </CardContent>
