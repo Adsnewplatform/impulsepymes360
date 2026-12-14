@@ -30,13 +30,17 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import {
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu'
+import {
   Store, Users, Share2, Camera, Gift, QrCode, TrendingUp, Wallet,
   CheckCircle2, Loader2, Plus, Link2, Copy, Store as StoreIcon,
   Package, MessageSquare, Megaphone, Star, ArrowRight, Zap,
   Truck, MapPin, User, Phone, ClipboardList, Send, Tag, Trash2, Image as ImageIcon, Calendar,
   Award, DollarSign, Eye, Pause, Play, Video,
   ShoppingCart, Search, Minus, Printer, Receipt, Banknote, CreditCard, Smartphone, Building2,
-  Bot, Sparkles, Navigation, Pencil, Upload, ChevronLeft, ChevronRight, FileDown,
+  Bot, Sparkles, Navigation, Pencil, Upload, ChevronLeft, ChevronRight, FileDown, ChevronDown,
   ShoppingBag, Clock, Phone as PhoneIcon, RefreshCw, ArrowLeft,
 } from 'lucide-react'
 import { useAppStore } from '@/lib/store'
@@ -73,11 +77,69 @@ export function SupplierBackofficeModule() {
           <TabsTrigger value="marketing" className="flex-1 min-w-[80px]"><Megaphone className="size-4 md:mr-1.5" /><span className="hidden md:inline">Marketing</span></TabsTrigger>
           <TabsTrigger value="logistics" className="flex-1 min-w-[80px]"><Truck className="size-4 md:mr-1.5" /><span className="hidden md:inline">Logística</span></TabsTrigger>
           <TabsTrigger value="tools" className="flex-1 min-w-[80px]"><Zap className="size-4 md:mr-1.5" /><span className="hidden md:inline">Herramientas</span></TabsTrigger>
-          <TabsTrigger value="ofertas" className="flex-1 min-w-[80px]"><Tag className="size-4 md:mr-1.5" /><span className="hidden md:inline">Creador de Ofertas</span></TabsTrigger>
-          <TabsTrigger value="cpa" className="flex-1 min-w-[80px]"><Award className="size-4 md:mr-1.5" /><span className="hidden md:inline">Creador de Tareas CPA</span></TabsTrigger>
           <TabsTrigger value="pos" className="flex-1 min-w-[80px]"><ShoppingCart className="size-4 md:mr-1.5" /><span className="hidden md:inline">POS</span></TabsTrigger>
-          <TabsTrigger value="dima-frases" className="flex-1 min-w-[80px]"><Sparkles className="size-4 md:mr-1.5" /><span className="hidden md:inline">Dima · Frases</span></TabsTrigger>
-          <TabsTrigger value="dima-sucursales" className="flex-1 min-w-[80px]"><MapPin className="size-4 md:mr-1.5" /><span className="hidden md:inline">Dima · Sucursales</span></TabsTrigger>
+
+          {/* Dropdown: Creador */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className={cn(
+                  'flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-md transition-colors flex-1 min-w-[80px] justify-center',
+                  tab === 'ofertas' || tab === 'cpa'
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                )}
+              >
+                <Sparkles className="size-4" />
+                <span className="hidden md:inline">Creador</span>
+                <ChevronDown className="size-3" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuLabel className="text-xs">Creador de</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setTab('ofertas')}>
+                <Tag className="size-4 mr-2" /> Ofertas
+                {tab === 'ofertas' && <span className="ml-auto text-primary">●</span>}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setTab('cpa')}>
+                <Award className="size-4 mr-2" /> Tareas CPA
+                {tab === 'cpa' && <span className="ml-auto text-primary">●</span>}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Dropdown: Dima Robot */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className={cn(
+                  'flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-md transition-colors flex-1 min-w-[80px] justify-center',
+                  tab === 'dima-frases' || tab === 'dima-sucursales'
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                )}
+              >
+                <Bot className="size-4" />
+                <span className="hidden md:inline">Dima Robot</span>
+                <ChevronDown className="size-3" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuLabel className="text-xs">Dima · Asistente IA</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setTab('dima-frases')}>
+                <Sparkles className="size-4 mr-2" /> Mi Robot (Frases)
+                {tab === 'dima-frases' && <span className="ml-auto text-primary">●</span>}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setTab('dima-sucursales')}>
+                <MapPin className="size-4 mr-2" /> Sucursales
+                {tab === 'dima-sucursales' && <span className="ml-auto text-primary">●</span>}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </TabsList>
 
         <TabsContent value="productos" className="mt-4"><ProductosTab /></TabsContent>
