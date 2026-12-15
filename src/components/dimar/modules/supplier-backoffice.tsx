@@ -805,13 +805,93 @@ function MarketingTab() {
   const [emailPreview, setEmailPreview] = useState(false)
   const [memberCounts, setMemberCounts] = useState<{ total: number; clients: number; affiliates: number; suppliers: number; partners: number; admins: number } | null>(null)
 
+  // Contactos propios del proveedor
+  const [myContacts, setMyContacts] = useState<any[]>([])
+  const [showContactForm, setShowContactForm] = useState(false)
+  const [newContacts, setNewContacts] = useState([{ name: '', email: '', phone: '', company: '' }])
+  const [savingContacts, setSavingContacts] = useState(false)
+  const [contactEmailForm, setContactEmailForm] = useState({ subject: '', content: '', selectedIds: [] as string[] })
+  const [sendingContactEmail, setSendingContactEmail] = useState(false)
+
   useEffect(() => {
     fetch('/api/products?limit=10').then((r) => r.json()).then(setProducts).catch(() => setProducts([]))
     // Cargar conteos de miembros para los filtros
     fetch('/api/suppliers/email').then((r) => r.ok ? r.json() : null).then((d) => {
       if (d?.counts) setMemberCounts(d.counts)
     }).catch(() => {})
+    // Cargar contactos propios
+    fetch('/api/suppliers/email-contacts').then((r) => r.ok ? r.json() : null).then((d) => {
+      if (d?.contacts) setMyContacts(d.contacts)
+    }).catch(() => {})
   }, [])
+
+  const addContactRow = () => {
+    if (newContacts.length < 4) {
+      setNewContacts([...newContacts, { name: '', email: '', phone: '', company: '' }])
+    }
+  }
+
+  const saveContacts = async () => {
+    const valid = newContacts.filter((c) => c.name.trim() && c.email.trim())
+    if (valid.length === 0) {
+      toast('Agrega al menos un contacto con nombre y email', 'error')
+      return
+    }
+    setSavingContacts(true)
+    try {
+      const res = await fetch('/api/crm/contacts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(valid),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast(data?.error || 'Error al guardar contactos', 'error')
+        return
+      }
+      toast(`✓ ${valid.length} contacto(s) agregado(s)`, 'success')
+      setNewContacts([{ name: '', email: '', phone: '', company: '' }])
+      setShowContactForm(false)
+      // Recargar contactos
+      fetch('/api/suppliers/email-contacts').then((r) => r.ok ? r.json() : null).then((d) => {
+        if (d?.contacts) setMyContacts(d.contacts)
+      }).catch(() => {})
+    } catch {
+      toast('Error de red', 'error')
+    } finally {
+      setSavingContacts(false)
+    }
+  }
+
+  const sendEmailToContacts = async () => {
+    if (!contactEmailForm.subject.trim() || !contactEmailForm.content.trim()) {
+      toast('El asunto y el contenido son obligatorios', 'error')
+      return
+    }
+    setSendingContactEmail(true)
+    try {
+      const res = await fetch('/api/suppliers/email-contacts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: contactEmailForm.subject,
+          content: contactEmailForm.content,
+          contactIds: contactEmailForm.selectedIds.length > 0 ? contactEmailForm.selectedIds : undefined,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast(data?.error || 'Error al enviar', 'error')
+        return
+      }
+      toast(`✓ ${data.message}`, 'success')
+      setContactEmailForm({ subject: '', content: '', selectedIds: [] })
+    } catch {
+      toast('Error de red', 'error')
+    } finally {
+      setSendingContactEmail(false)
+    }
+  }
 
   const shareProduct = (product: any) => {
     const url = `${window.location.origin}/?module=marketplace&product=${product.id}&ref=${currentUser?.affiliateCode}`
@@ -864,6 +944,159 @@ function MarketingTab() {
 
   return (
     <div className="space-y-4">
+      {/* ===== Mis contactos + Email a mis contactos ===== */}
+      <Card className="border-emerald-200">
+        <CardHeader>
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Users className="size-5 text-emerald-600" /> Mis contactos
+              </CardTitle>
+              <CardDescription>
+                Tus contactos privados. Envíales emails <strong>sin aprobación</strong>.
+              </CardDescription>
+            </div>
+            <div className="flex gap-2">
+              <Badge variant="outline" className="bg-emerald-50 text-emerald-700">
+                {myContacts.length} contacto(s)
+              </Badge>
+              <Button size="sm" variant="outline" onClick={() => setShowContactForm(!showContactForm)}>
+                <Plus className="size-4 mr-1" /> Agregar contacto
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Formulario agregar contactos (1-4) */}
+          {showContactForm && (
+            <div className="rounded-lg border bg-muted/20 p-3 space-y-3">
+              <p className="text-xs font-medium text-muted-foreground">
+                Agrega hasta 4 contactos a la vez ({newContacts.length}/4)
+              </p>
+              {newContacts.map((c, i) => (
+                <div key={i} className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  <Input
+                    value={c.name}
+                    onChange={(e) => {
+                      const arr = [...newContacts]
+                      arr[i] = { ...arr[i], name: e.target.value }
+                      setNewContacts(arr)
+                    }}
+                    placeholder="Nombre *"
+                  />
+                  <Input
+                    type="email"
+                    value={c.email}
+                    onChange={(e) => {
+                      const arr = [...newContacts]
+                      arr[i] = { ...arr[i], email: e.target.value }
+                      setNewContacts(arr)
+                    }}
+                    placeholder="Email *"
+                  />
+                  <Input
+                    value={c.phone}
+                    onChange={(e) => {
+                      const arr = [...newContacts]
+                      arr[i] = { ...arr[i], phone: e.target.value }
+                      setNewContacts(arr)
+                    }}
+                    placeholder="Teléfono"
+                  />
+                  <Input
+                    value={c.company}
+                    onChange={(e) => {
+                      const arr = [...newContacts]
+                      arr[i] = { ...arr[i], company: e.target.value }
+                      setNewContacts(arr)
+                    }}
+                    placeholder="Empresa"
+                  />
+                </div>
+              ))}
+              <div className="flex gap-2">
+                {newContacts.length < 4 && (
+                  <Button size="sm" variant="ghost" onClick={addContactRow}>
+                    <Plus className="size-3.5 mr-1" /> Otra fila
+                  </Button>
+                )}
+                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={saveContacts} disabled={savingContacts}>
+                  {savingContacts ? <><Loader2 className="size-4 mr-1 animate-spin" /> Guardando…</> : 'Guardar contactos'}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => { setShowContactForm(false); setNewContacts([{ name: '', email: '', phone: '', company: '' }]) }}>
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Lista de contactos + email */}
+          {myContacts.length > 0 ? (
+            <div className="space-y-3">
+              <div className="space-y-1 max-h-48 overflow-y-auto scroll-thin">
+                {myContacts.map((c) => (
+                  <label key={c.id} className="flex items-center gap-2 rounded-lg border p-2 cursor-pointer hover:bg-muted/40">
+                    <input
+                      type="checkbox"
+                      checked={contactEmailForm.selectedIds.includes(c.id)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setContactEmailForm({ ...contactEmailForm, selectedIds: [...contactEmailForm.selectedIds, c.id] })
+                        } else {
+                          setContactEmailForm({ ...contactEmailForm, selectedIds: contactEmailForm.selectedIds.filter((id) => id !== c.id) })
+                        }
+                      }}
+                      className="rounded"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{c.name}</p>
+                      <p className="text-xs text-muted-foreground truncate">{c.email}</p>
+                    </div>
+                    {c.company && <span className="text-xs text-muted-foreground truncate">{c.company}</span>}
+                  </label>
+                ))}
+              </div>
+
+              {/* Formulario email a contactos */}
+              <div className="space-y-2 border-t pt-3">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Enviar a: {contactEmailForm.selectedIds.length > 0
+                    ? `${contactEmailForm.selectedIds.length} seleccionado(s)`
+                    : 'TODOS tus contactos'}
+                </p>
+                <Input
+                  value={contactEmailForm.subject}
+                  onChange={(e) => setContactEmailForm({ ...contactEmailForm, subject: e.target.value })}
+                  placeholder="Asunto del email"
+                />
+                <Textarea
+                  value={contactEmailForm.content}
+                  onChange={(e) => setContactEmailForm({ ...contactEmailForm, content: e.target.value })}
+                  placeholder="Mensaje. Usa {nombre} para personalizar."
+                  rows={3}
+                />
+                <Button
+                  onClick={sendEmailToContacts}
+                  disabled={sendingContactEmail}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                  size="sm"
+                >
+                  {sendingContactEmail ? (
+                    <><Loader2 className="size-4 mr-1 animate-spin" /> Enviando…</>
+                  ) : (
+                    <><Send className="size-4 mr-1" /> Enviar a mis contactos</>
+                  )}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground text-center py-4">
+              No tienes contactos aún. Pulsa "Agregar contacto" para crear tus primeros contactos.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
       {/* ===== Email Marketing a la comunidad ===== */}
       <Card className="border-primary/30">
         <CardHeader>
