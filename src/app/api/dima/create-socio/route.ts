@@ -70,9 +70,7 @@ export async function GET(req: NextRequest) {
       data: {
         userId: socio.id,
         totalContribution: 1000, // $1000 de inversión inicial demo
-        currentBalance: 1000,
-        totalEarned: 0,
-        monthlyRate: 5, // 5% de interés
+        totalReturns: 0,
         status: 'ACTIVE',
       },
     })
