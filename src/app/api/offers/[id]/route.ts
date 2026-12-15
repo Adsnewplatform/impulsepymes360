@@ -112,7 +112,7 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const auth = await requireRole('ADMIN')
+  const auth = await requireRole('ADMIN', 'SADMIN')
   if (auth instanceof NextResponse) return auth
   const adminUser = auth as SessionUser
 
@@ -175,6 +175,38 @@ export async function PATCH(
       })
     } catch (notifErr) {
       console.error('[offers/[id] PATCH approve] notif error:', notifErr)
+    }
+
+    // ===== NOTIFICAR A TODOS LOS MIEMBROS DE LA COMUNIDAD =====
+    // Clientes, afiliados y sopers reciben la oferta para que la vean,
+    // compren y compartan. Best-effort, capped a 500.
+    try {
+      const recipients = await db.user.findMany({
+        where: { role: { in: ['CLIENT', 'AFFILIATE', 'SOPER'] } },
+        select: { id: true },
+        take: 500,
+      })
+      if (recipients.length > 0) {
+        // Mensaje con info de la oferta
+        const discountText = offer.discountPct
+          ? ` ${offer.discountPct}% de descuento`
+          : offer.originalPrice && offer.offerPrice
+          ? ` desde $${offer.offerPrice.toFixed(2)}`
+          : ''
+        const notifMessage = `¡Nueva oferta de ${offer.supplier.companyName}! "${offer.title}"${discountText}. Escanea el QR o entra para aprovecharla.`
+
+        await db.notification.createMany({
+          data: recipients.map((r) => ({
+            userId: r.id,
+            type: 'OFFER_RECEIVED',
+            title: `¡Nueva oferta disponible! ${offer.title}`,
+            message: notifMessage,
+            link: '/?module=ofertas',
+          })),
+        })
+      }
+    } catch (notifErr) {
+      console.error('[offers/[id] PATCH approve] notif members error:', notifErr)
     }
 
     return NextResponse.json({ ok: true, offer: updated })
