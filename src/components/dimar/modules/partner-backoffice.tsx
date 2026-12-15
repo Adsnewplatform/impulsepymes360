@@ -54,17 +54,18 @@ function OverviewTab() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch('/api/impulse/me').then((r) => r.ok ? r.json() : null).then(setPartner).catch(() => setPartner(null)).finally(() => setLoading(false))
+    fetch('/api/partners/me').then((r) => r.ok ? r.json() : null).then(setPartner).catch(() => setPartner(null)).finally(() => setLoading(false))
   }, [])
 
   if (loading) return <Skeleton className="h-64" />
+  const p = partner || {}
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card><CardContent className="p-4 text-center"><HandCoins className="size-5 mx-auto text-primary mb-1" /><p className="text-2xl font-bold">{fmtUsd(partner?.totalContribution || 0)}</p><p className="text-xs text-muted-foreground">Capital aportado</p></CardContent></Card>
         <Card><CardContent className="p-4 text-center"><TrendingUp className="size-5 mx-auto text-primary mb-1" /><p className="text-2xl font-bold text-emerald-600">{fmtUsd(partner?.totalReturns || 0)}</p><p className="text-xs text-muted-foreground">Retornos totales</p></CardContent></Card>
-        <Card><CardContent className="p-4 text-center"><DollarSign className="size-5 mx-auto text-primary mb-1" /><p className="text-2xl font-bold text-amber-600">{fmtUsd((partner?.totalContribution || 0) * 0.03)}</p><p className="text-xs text-muted-foreground">Retorno mensual (3%)</p></CardContent></Card>
+        <Card><CardContent className="p-4 text-center"><DollarSign className="size-5 mx-auto text-primary mb-1" /><p className="text-2xl font-bold text-amber-600">{fmtUsd((p.totalContribution || 0) * 0.05)}</p><p className="text-xs text-muted-foreground">Retorno mensual (5%)</p></CardContent></Card>
         <Card><CardContent className="p-4 text-center"><Wallet className="size-5 mx-auto text-primary mb-1" /><p className="text-xl font-bold">{partner?.subscription?.plan?.displayName || 'Socio'}</p><p className="text-xs text-muted-foreground">Estado</p></CardContent></Card>
       </div>
       <div className="grid md:grid-cols-2 gap-3">
@@ -88,19 +89,31 @@ function CapitalTab() {
   const [partner, setPartner] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   useEffect(() => {
-    fetch('/api/impulse/me').then((r) => r.ok ? r.json() : null).then(setPartner).catch(() => setPartner(null)).finally(() => setLoading(false))
+    fetch('/api/partners/me').then((r) => r.ok ? r.json() : null).then(setPartner).catch(() => setPartner(null)).finally(() => setLoading(false))
   }, [])
-  if (loading || !partner) return <Skeleton className="h-64" />
+  if (loading) return <Skeleton className="h-64" />
+  const contributions = partner?.contributions || []
   return (
     <div className="space-y-4">
+      {/* Resumen de capital */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <Card><CardContent className="p-4 text-center"><HandCoins className="size-5 mx-auto text-primary mb-1" /><p className="text-2xl font-bold">{fmtUsd(partner?.totalContribution || 0)}</p><p className="text-xs text-muted-foreground">Capital total</p></CardContent></Card>
+        <Card><CardContent className="p-4 text-center"><TrendingUp className="size-5 mx-auto text-emerald-600 mb-1" /><p className="text-2xl font-bold text-emerald-600">{fmtUsd(partner?.totalReturns || 0)}</p><p className="text-xs text-muted-foreground">Retornos totales</p></CardContent></Card>
+        <Card><CardContent className="p-4 text-center"><DollarSign className="size-5 mx-auto text-amber-600 mb-1" /><p className="text-2xl font-bold text-amber-600">{fmtUsd(partner?.monthlyReturn || 0)}</p><p className="text-xs text-muted-foreground">Retorno mensual (5%)</p></CardContent></Card>
+      </div>
+
       <Card>
         <CardHeader><CardTitle className="text-base">Mis aportes de capital</CardTitle></CardHeader>
         <CardContent>
-          {partner.contributions?.length === 0 ? (
-            <p className="text-center text-sm text-muted-foreground py-8">No tienes aportes registrados.</p>
+          {contributions.length === 0 ? (
+            <div className="text-center text-sm text-muted-foreground py-8">
+              <HandCoins className="size-10 mx-auto mb-2 opacity-30" />
+              <p>No tienes aportes registrados todavía.</p>
+              <p className="text-xs mt-1">Ve a la pestaña "Cooperativa" para hacer tu primer aporte.</p>
+            </div>
           ) : (
             <div className="space-y-2">
-              {partner.contributions?.map((c: any) => (
+              {contributions.map((c: any) => (
                 <div key={c.id} className="flex items-center gap-3 rounded-lg border p-3">
                   <div className="size-8 rounded-full bg-emerald-100 flex items-center justify-center"><HandCoins className="size-4 text-emerald-600" /></div>
                   <div className="flex-1"><p className="text-sm font-medium">{fmtUsd(c.amount)} · {c.returnRate}% mensual</p><p className="text-xs text-muted-foreground">{new Date(c.date).toLocaleDateString('es-EC')} · Retorno: {fmtUsd(c.monthlyReturn)}/mes</p></div>
