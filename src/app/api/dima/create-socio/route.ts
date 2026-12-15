@@ -40,6 +40,18 @@ export async function GET(req: NextRequest) {
           city: 'Guayaquil',
         },
       })
+      // Crear Partner si no existe
+      const existingPartner = await db.partner.findUnique({ where: { userId: existing.id } })
+      if (!existingPartner) {
+        await db.partner.create({
+          data: {
+            userId: existing.id,
+            totalContribution: 1000,
+            totalReturns: 0,
+            status: 'ACTIVE',
+          },
+        })
+      }
       return NextResponse.json({
         ok: true,
         message: 'Socio actualizado (dimar123)',
