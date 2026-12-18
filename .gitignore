@@ -2,7 +2,7 @@ node_modules/
 .next/
 dev.log
 server.log
-upload/
+/upload/
 tool-results/
 agent-ctx/
 editable-html/

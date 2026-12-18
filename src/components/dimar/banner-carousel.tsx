@@ -11,11 +11,13 @@ interface Banner {
   videoUrl?: string | null
   gifUrl?: string | null
   linkUrl?: string | null
+  /** Duración personalizada de este slide en segundos (3–60). Default: intervalMs */
+  durationSec?: number | null
 }
 
 interface BannerCarouselProps {
   banners: Banner[]
-  /** Milisegundos entre cada transición automática. Default = 5000 (5s) */
+  /** Milisegundos entre cada transición automática. Default = 8000 (8s) */
   intervalMs?: number
   /** Mostrar controles de flecha. Default true */
   showArrows?: boolean
@@ -25,10 +27,16 @@ interface BannerCarouselProps {
   pauseOnHover?: boolean
 }
 
+/** Duración mínima/máxima permitida por slide (ms) */
+const MIN_SLIDE_MS = 2000
+const MAX_SLIDE_MS = 90000
+
 /**
  * Carrusel automático de banners 1320×330.
- * - Auto-rotate cada `intervalMs` milisegundos
+ * - Auto-rotate cada 8s (o la duración personalizada de cada banner)
  * - Transición suave con fade + crossfade
+ * - Precarga TODAS las imágenes al montar (sin "flash" al rotar) y
+ *   fade-in progresivo con placeholder shimmer mientras cargan
  * - Controles: flechas izq/der, puntos indicadores
  * - Pausa al hover y al arrastrar (touch swipe básico)
  * - Soporta imágenes, gifs y videos
@@ -37,13 +45,15 @@ interface BannerCarouselProps {
  */
 export function BannerCarousel({
   banners,
-  intervalMs = 5000,
+  intervalMs = 8000,
   showArrows = true,
   showDots = true,
   pauseOnHover = true,
 }: BannerCarouselProps) {
   const [activeIdx, setActiveIdx] = useState(0)
   const [paused, setPaused] = useState(false)
+  /** URLs de imagen que ya terminaron de cargar (para el fade-in) */
+  const [loadedSrcs, setLoadedSrcs] = useState<Set<string>>(new Set())
   const touchStartX = useRef<number | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -59,16 +69,37 @@ export function BannerCarousel({
     setActiveIdx(idx)
   }, [])
 
-  // Auto-rotate
+  const markLoaded = useCallback((src: string) => {
+    setLoadedSrcs((prev) => {
+      if (prev.has(src)) return prev
+      const nextSet = new Set(prev)
+      nextSet.add(src)
+      return nextSet
+    })
+  }, [])
+
+  // Duración del slide activo: la personalizada (durationSec) o el default
+  const activeBanner = banners[activeIdx]
+  const slideMs = Math.min(
+    MAX_SLIDE_MS,
+    Math.max(
+      MIN_SLIDE_MS,
+      activeBanner?.durationSec && activeBanner.durationSec > 0
+        ? activeBanner.durationSec * 1000
+        : intervalMs,
+    ),
+  )
+
+  // Auto-rotate con setTimeout (permite duración distinta por slide)
   useEffect(() => {
     if (paused || banners.length <= 1) return
     // Respeta prefers-reduced-motion: si el usuario lo pide, no auto-rotate
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (prefersReduced) return
 
-    const id = setInterval(next, intervalMs)
-    return () => clearInterval(id)
-  }, [paused, banners.length, intervalMs, next])
+    const id = setTimeout(next, slideMs)
+    return () => clearTimeout(id)
+  }, [paused, banners.length, activeIdx, slideMs, next])
 
   // Reset index si cambia la lista de banners (con useEffect sin setState inmediato)
   useEffect(() => {
@@ -110,6 +141,8 @@ export function BannerCarousel({
       <div className="relative" style={{ aspectRatio: '1320/330' }}>
         {banners.map((banner, idx) => {
           const isActive = idx === activeIdx
+          const imgSrc = banner.gifUrl || banner.imageUrl || null
+          const isLoaded = !imgSrc || loadedSrcs.has(imgSrc)
           return (
             <div
               key={banner.id}
@@ -125,6 +158,13 @@ export function BannerCarousel({
                 rel="noopener noreferrer"
                 className="block w-full h-full"
               >
+                {/* Placeholder shimmer mientras carga la imagen */}
+                {imgSrc && !isLoaded && (
+                  <div
+                    className="absolute inset-0 animate-pulse bg-gradient-to-br from-muted via-muted-foreground/10 to-muted"
+                    aria-hidden="true"
+                  />
+                )}
                 {banner.videoUrl ? (
                   <video
                     src={banner.videoUrl}
@@ -132,21 +172,38 @@ export function BannerCarousel({
                     muted
                     loop
                     playsInline
-                    className="w-full h-full object-cover"
+                    preload="auto"
+                    className={cn(
+                      'w-full h-full object-cover transition-opacity duration-500',
+                      isLoaded ? 'opacity-100' : 'opacity-0'
+                    )}
+                    onLoadedData={() => markLoaded(banner.videoUrl as string)}
                   />
                 ) : banner.gifUrl ? (
                   <img
                     src={banner.gifUrl}
                     alt={banner.title}
-                    className="w-full h-full object-cover"
-                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    className={cn(
+                      'w-full h-full object-cover transition-opacity duration-500',
+                      isLoaded ? 'opacity-100' : 'opacity-0'
+                    )}
+                    loading="eager"
+                    decoding="async"
+                    fetchPriority={idx === 0 ? 'high' : 'auto'}
+                    onLoad={() => markLoaded(banner.gifUrl as string)}
                   />
                 ) : banner.imageUrl ? (
                   <img
                     src={banner.imageUrl}
                     alt={banner.title}
-                    className="w-full h-full object-cover"
-                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    className={cn(
+                      'w-full h-full object-cover transition-opacity duration-500',
+                      isLoaded ? 'opacity-100' : 'opacity-0'
+                    )}
+                    loading="eager"
+                    decoding="async"
+                    fetchPriority={idx === 0 ? 'high' : 'auto'}
+                    onLoad={() => markLoaded(banner.imageUrl as string)}
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary to-accent text-primary-foreground p-6">

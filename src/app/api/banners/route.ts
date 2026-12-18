@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireRole } from '@/lib/security/auth'
+import { getBannerDurations, mergeDurations, setBannerDuration } from '@/lib/media-store'
 
 // GET /api/banners?all=true → TODOS los banners (para admin)
 // GET /api/banners → solo activos (para el marketplace)
@@ -8,11 +9,14 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   const showAll = searchParams.get('all') === 'true'
 
-  const banners = await db.banner.findMany({
-    where: showAll ? {} : { active: true },
-    orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
-  })
-  return NextResponse.json(banners)
+  const [banners, durations] = await Promise.all([
+    db.banner.findMany({
+      where: showAll ? {} : { active: true },
+      orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
+    }),
+    getBannerDurations(),
+  ])
+  return NextResponse.json(mergeDurations(banners, durations))
 }
 
 export async function POST(req: Request) {
@@ -27,5 +31,9 @@ export async function POST(req: Request) {
       endDate: body.endDate ? new Date(body.endDate) : null,
     },
   })
-  return NextResponse.json(banner, { status: 201 })
+  // Duración personalizada del banner en el carrusel (3–60s, default 8)
+  if (typeof body.durationSec === 'number' && Number.isFinite(body.durationSec)) {
+    await setBannerDuration(banner.id, body.durationSec)
+  }
+  return NextResponse.json({ ...banner, durationSec: body.durationSec || 8 }, { status: 201 })
 }

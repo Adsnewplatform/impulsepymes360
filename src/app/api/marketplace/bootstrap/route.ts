@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getBannerDurations, mergeDurations } from '@/lib/media-store'
 
 /**
  * GET /api/marketplace/bootstrap
@@ -7,8 +8,8 @@ import { db } from '@/lib/db'
  * Devuelve TODOS los datos estáticos del marketplace en una sola request
  * para reducir la cantidad de conexiones a la DB (Neon tiene límite de 60).
  *
- * Devuelve: categories, banners, brandLogos, featuredSuppliers, headerAd,
- * footerAd, sideAds (SIDEBAR_LEFT + SIDEBAR_RIGHT).
+ * Devuelve: categories, banners (con durationSec), brandLogos, featuredSuppliers,
+ * headerAd, footerAd, sideAds (SIDEBAR_LEFT + SIDEBAR_RIGHT).
  */
 export async function GET() {
   try {
@@ -18,6 +19,7 @@ export async function GET() {
     const [
       categories,
       banners,
+      durations,
       brandLogos,
       suppliers,
       ads,
@@ -27,6 +29,7 @@ export async function GET() {
         where: { active: true },
         orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
       }).catch(() => []),
+      getBannerDurations().catch(() => ({})),
       db.brandLogo.findMany({
         where: { active: true },
         orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
@@ -55,7 +58,7 @@ export async function GET() {
 
     return NextResponse.json({
       categories,
-      banners,
+      banners: mergeDurations(banners, durations),
       brandLogos,
       featuredSuppliers: suppliers,
       headerAd,

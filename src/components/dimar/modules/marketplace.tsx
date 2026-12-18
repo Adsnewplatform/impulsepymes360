@@ -72,7 +72,7 @@ export function MarketplaceModule() {
   const [headerAd, setHeaderAd] = useState<Advertisement | null>(null)
   const [footerAd, setFooterAd] = useState<Advertisement | null>(null)
   const [sideAds, setSideAds] = useState<Advertisement[]>([])
-  const [mainBanners, setMainBanners] = useState<Array<{ id: string; title: string; imageUrl?: string | null; videoUrl?: string | null; gifUrl?: string | null; linkUrl?: string | null }>>([])
+  const [mainBanners, setMainBanners] = useState<Array<{ id: string; title: string; imageUrl?: string | null; videoUrl?: string | null; gifUrl?: string | null; linkUrl?: string | null; durationSec?: number | null }>>([])
   const [brandLogos, setBrandLogos] = useState<Array<{ id: string; name: string; logoUrl: string; linkUrl?: string | null }>>([])
   const [featuredSuppliers, setFeaturedSuppliers] = useState<Array<{ id: string; companyName: string; logoUrl?: string | null; city?: string | null; category?: string | null; rating: number }>>([])
 
@@ -143,6 +143,7 @@ export function MarketplaceModule() {
           videoUrl: null as string | null,
           gifUrl: null as string | null,
           linkUrl: headerAd.targetUrl,
+          durationSec: null as number | null,
         }]
       : []
     return [...fromHeaderAd, ...mainBanners]
@@ -156,7 +157,7 @@ export function MarketplaceModule() {
         {combinedBanners.length > 0 ? (
           <BannerCarousel
             banners={combinedBanners}
-            intervalMs={5000}
+            intervalMs={8000}
             pauseOnHover={true}
           />
         ) : (

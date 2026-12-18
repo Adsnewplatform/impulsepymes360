@@ -16,12 +16,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Plus, Save, Loader2, Trash2, Edit, Eye, EyeOff, Image as ImageIcon, Users, QrCode } from 'lucide-react'
+import { Plus, Save, Loader2, Trash2, Edit, Eye, EyeOff, Image as ImageIcon, Users, QrCode, Wand2 } from 'lucide-react'
 import { useAppStore } from '@/lib/store'
 import { ImageUpload } from '@/components/dimar/image-upload'
 import { VEHICLE_LABELS, type UserRole } from '@/lib/types'
 
-interface Banner { id: string; title: string; imageUrl?: string | null; videoUrl?: string | null; gifUrl?: string | null; linkUrl?: string | null; placement: string; width: number; height: number; active: boolean; order: number }
+interface Banner { id: string; title: string; imageUrl?: string | null; videoUrl?: string | null; gifUrl?: string | null; linkUrl?: string | null; placement: string; width: number; height: number; active: boolean; order: number; durationSec?: number | null }
 interface BrandLogo { id: string; name: string; logoUrl: string; linkUrl?: string | null; active: boolean; order: number }
 interface UserRow { id: string; name: string; email: string; role: string; city?: string | null; phone?: string | null; affiliateCode?: string | null }
 
@@ -68,6 +68,8 @@ export function SiteAdminModule() {
   const [editingLogo, setEditingLogo] = useState<BrandLogo | null>(null)
   const [users, setUsers] = useState<UserRow[]>([])
   const [userDialog, setUserDialog] = useState(false)
+  const [optimizingImages, setOptimizingImages] = useState(false)
+  const [optimizeProgress, setOptimizeProgress] = useState<string>('')
 
   const fetchAll = useCallback(async () => {
     setLoading(true)
@@ -103,6 +105,53 @@ export function SiteAdminModule() {
   const deleteBanner = async (id: string) => { if (!confirm('¿Eliminar?')) return; await fetch(`/api/banners/${id}`, { method: 'DELETE' }); toast('Eliminado', 'success'); fetchAll() }
   const toggleLogo = async (l: BrandLogo) => { await fetch(`/api/brand-logos/${l.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active: !l.active }) }); fetchAll() }
   const deleteLogo = async (id: string) => { if (!confirm('¿Eliminar?')) return; await fetch(`/api/brand-logos/${id}`, { method: 'DELETE' }); toast('Eliminado', 'success'); fetchAll() }
+
+  /**
+   * Optimiza en lote todas las imágenes externas (postimg.cc, etc.) de banners
+   * y logos: las comprime con Sharp y las sirve desde /api/media con cache 1 año.
+   */
+  const optimizeAllImages = async () => {
+    if (!confirm('¿Comprimir todas las imágenes de banners y logos para que carguen más rápido?')) return
+    setOptimizingImages(true)
+    let done = 0
+    let savedBytes = 0
+    try {
+      const items: Array<{ kind: 'banner' | 'logo'; id: string; url: string; label: string }> = []
+      banners.forEach((b) => { if (b.imageUrl?.startsWith('http')) items.push({ kind: 'banner', id: b.id, url: b.imageUrl, label: b.title }) })
+      logos.forEach((l) => { if (l.logoUrl?.startsWith('http')) items.push({ kind: 'logo', id: l.id, url: l.logoUrl, label: l.name }) })
+
+      if (items.length === 0) {
+        toast('No hay imágenes externas para optimizar', 'success')
+        setOptimizingImages(false)
+        return
+      }
+
+      for (const item of items) {
+        setOptimizeProgress(`Optimizando (${done + 1}/${items.length}): ${item.label}`)
+        try {
+          const res = await fetch('/api/upload/optimize-url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: item.url }),
+          })
+          const data = await res.json()
+          if (res.ok && data.url && data.url !== item.url) {
+            savedBytes += Math.max(0, (data.originalSize || 0) - (data.size || 0))
+            const patchBody = item.kind === 'banner' ? { imageUrl: data.url } : { logoUrl: data.url }
+            const endpoint = item.kind === 'banner' ? `/api/banners/${item.id}` : `/api/brand-logos/${item.id}`
+            await fetch(endpoint, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patchBody) })
+          }
+        } catch { /* continúa con la siguiente imagen */ }
+        done++
+      }
+      const savedKB = Math.round(savedBytes / 1024)
+      toast(`¡Listo! ${done} imágenes optimizadas · ${savedKB > 0 ? `-${savedKB} KB de peso total` : 'sin cambios necesarios'}`, 'success')
+      fetchAll()
+    } finally {
+      setOptimizingImages(false)
+      setOptimizeProgress('')
+    }
+  }
 
   if (loading) return <Skeleton className="h-96" />
 
@@ -164,9 +213,23 @@ export function SiteAdminModule() {
       </Card>
 
       <Card>
-        <CardHeader className="flex-row items-center justify-between"><div><CardTitle className="text-base">Banners publicitarios (1320×330)</CardTitle></div>
-          <Button onClick={() => { setEditingBanner(null); setBannerDialog(true) }}><Plus className="size-4 mr-1" />Nuevo</Button></CardHeader>
+        <CardHeader className="flex-row items-center justify-between gap-2">
+          <div><CardTitle className="text-base">Banners publicitarios (1320×330)</CardTitle></div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={optimizeAllImages} disabled={optimizingImages} title="Comprime todas las imágenes externas para que carguen al instante">
+              {optimizingImages ? <Loader2 className="size-4 mr-1 animate-spin" /> : <Wand2 className="size-4 mr-1" />}
+              Optimizar imágenes
+            </Button>
+            <Button onClick={() => { setEditingBanner(null); setBannerDialog(true) }}><Plus className="size-4 mr-1" />Nuevo</Button>
+          </div>
+        </CardHeader>
         <CardContent>
+          {optimizingImages && optimizeProgress && (
+            <div className="mb-3 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+              <Loader2 className="size-4 animate-spin shrink-0" />
+              {optimizeProgress}
+            </div>
+          )}
           {banners.length === 0 ? <p className="text-center text-sm text-muted-foreground py-8">No hay banners.</p> : (
             <div className="space-y-3">{banners.map((b) => (
               <div key={b.id} className={`flex items-center gap-3 rounded-lg border p-3 ${!b.active ? 'opacity-50 bg-muted/30' : ''}`}>
@@ -177,6 +240,7 @@ export function SiteAdminModule() {
                     <Badge variant={b.active ? 'default' : 'secondary'} className="text-[9px] shrink-0">
                       {b.active ? 'Activo' : 'Oculto'}
                     </Badge>
+                    <Badge variant="outline" className="text-[9px] shrink-0">{b.durationSec ?? 8}s</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">{b.width}×{b.height}px · {b.linkUrl || 'sin enlace'}</p>
                 </div>
@@ -477,15 +541,16 @@ function CreateUserFormBody({
 
 function BannerDialog({ open, onOpenChange, banner, onSaved, toast }: any) {
   const [saving, setSaving] = useState(false)
-  const [form, setForm] = useState({ title: '', imageUrl: '', linkUrl: '', width: 1320, height: 330, active: true, order: 0 })
-  useEffect(() => { if (banner) setForm({ title: banner.title, imageUrl: banner.imageUrl || '', linkUrl: banner.linkUrl || '', width: banner.width, height: banner.height, active: banner.active, order: banner.order })
-    else setForm({ title: '', imageUrl: '', linkUrl: '', width: 1320, height: 330, active: true, order: 0 }) }, [banner, open])
+  const [form, setForm] = useState({ title: '', imageUrl: '', linkUrl: '', width: 1320, height: 330, durationSec: 8, active: true, order: 0 })
+  useEffect(() => { if (banner) setForm({ title: banner.title, imageUrl: banner.imageUrl || '', linkUrl: banner.linkUrl || '', width: banner.width, height: banner.height, durationSec: banner.durationSec ?? 8, active: banner.active, order: banner.order })
+    else setForm({ title: '', imageUrl: '', linkUrl: '', width: 1320, height: 330, durationSec: 8, active: true, order: 0 }) }, [banner, open])
   const save = async () => {
     if (!form.title) { toast('Título requerido', 'error'); return }
+    const durationSec = Math.min(60, Math.max(3, Math.round(Number(form.durationSec) || 8)))
     setSaving(true)
     try {
       const method = banner ? 'PATCH' : 'POST'; const url = banner ? `/api/banners/${banner.id}` : '/api/banners'
-      const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
+      const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, durationSec }) })
       if (!res.ok) { toast('Error', 'error'); return }
       toast(banner ? 'Actualizado' : 'Creado', 'success'); onSaved()
     } catch { toast('Error', 'error') } finally { setSaving(false) }
@@ -495,8 +560,33 @@ function BannerDialog({ open, onOpenChange, banner, onSaved, toast }: any) {
       <DialogHeader><DialogTitle>{banner ? 'Editar banner' : 'Nuevo banner'}</DialogTitle><DialogDescription>1320×330px</DialogDescription></DialogHeader>
       <div className="space-y-3">
         <div><Label>Título *</Label><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
-        <div><Label>Imagen</Label><ImageUpload value={form.imageUrl} onChange={(url) => setForm({ ...form, imageUrl: url })} /></div>
+        <div><Label>Imagen</Label><ImageUpload value={form.imageUrl} onChange={(url) => setForm({ ...form, imageUrl: url })} maxWidth={1320} /></div>
         <div><Label>URL de destino (enlace a tienda)</Label><Input value={form.linkUrl} onChange={(e) => setForm({ ...form, linkUrl: e.target.value })} placeholder="/w/tecnoexpress o /?module=marketplace" /></div>
+        <div>
+          <Label>Duración en el carrusel (segundos)</Label>
+          <div className="flex items-center gap-3">
+            <Input
+              type="number"
+              min={3}
+              max={60}
+              value={form.durationSec}
+              onChange={(e) => setForm({ ...form, durationSec: Number(e.target.value) })}
+              className="w-24"
+            />
+            <input
+              type="range"
+              min={3}
+              max={30}
+              step={1}
+              value={Math.min(30, Math.max(3, Number(form.durationSec) || 8))}
+              onChange={(e) => setForm({ ...form, durationSec: Number(e.target.value) })}
+              className="flex-1 accent-primary"
+              aria-label="Duración del banner en segundos"
+            />
+            <span className="text-sm text-muted-foreground tabular-nums w-14">{form.durationSec}s visible</span>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">Cuánto tiempo permanece este banner en pantalla antes de rotar (3–60s, normal 8s)</p>
+        </div>
         <div className="flex items-center gap-2"><Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} /><Label>Activo</Label></div>
       </div>
       <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button><Button onClick={save} disabled={saving}>{saving ? <Loader2 className="size-4 mr-1 animate-spin" /> : <Save className="size-4 mr-1" />}Guardar</Button></DialogFooter>
