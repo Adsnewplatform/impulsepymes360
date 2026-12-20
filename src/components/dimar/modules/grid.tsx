@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState, useCallback } from 'react'
+import { useSession } from 'next-auth/react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,7 +11,7 @@ import { Progress } from '@/components/ui/progress'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Grid3x3, ShoppingCart, DollarSign, CheckCircle2, QrCode, Award, Gift, Camera, Share2, MessageSquare, Store, ExternalLink, Zap } from 'lucide-react'
+import { Grid3x3, ShoppingCart, DollarSign, CheckCircle2, QrCode, Award, Gift, Camera, Share2, MessageSquare, Store, ExternalLink, Zap, Loader2 } from 'lucide-react'
 import { useAppStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { OnboardingTasksPanel } from '@/components/dimar/onboarding-tasks-panel'
@@ -43,18 +44,44 @@ export function GridModule() {
 
 function GridTab() {
   const toast = useAppStore((s) => s.toast)
+  const { data: session } = useSession()
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  const [creating, setCreating] = useState(false)
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1)
   const [spaces, setSpaces] = useState<any[]>([])
   const [purchaseTarget, setPurchaseTarget] = useState<any>(null)
 
   const fetchGrid = useCallback(async () => {
     setLoading(true)
-    try { const res = await fetch('/api/grid'); if (!res.ok) { setData(null); return }; setData(await res.json()) }
-    catch { setData(null) } finally { setLoading(false) }
+    try {
+      const res = await fetch('/api/grid')
+      if (!res.ok) { setData(null); return }
+      const d = await res.json()
+      setData(d)
+      // Auto-cargar los espacios del mes actual (o del primer mes disponible)
+      const page = d.pages?.find((p: any) => p.month === new Date().getMonth() + 1) || d.pages?.[0]
+      if (page) {
+        setSelectedMonth(page.month)
+        const res2 = await fetch(`/api/grid?pageId=${page.id}`)
+        const d2 = await res2.json().catch(() => ({}))
+        setSpaces(d2.spaces || [])
+      }
+    } catch { setData(null) } finally { setLoading(false) }
   }, [])
   useEffect(() => { fetchGrid() }, [fetchGrid])
+
+  /** ADMIN: crea la campaña del año (idempotente) cuando no existe ninguna */
+  const createCampaign = async () => {
+    setCreating(true)
+    try {
+      const res = await fetch('/api/grid/campaign', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) { toast(d.error || 'No se pudo crear la campaña', 'error'); return }
+      toast(d.message || 'Campaña creada', 'success')
+      await fetchGrid()
+    } catch { toast('No se pudo crear la campaña', 'error') } finally { setCreating(false) }
+  }
 
   const fetchSpaces = useCallback(async (pageId: string) => {
     try { const res = await fetch(`/api/grid?pageId=${pageId}`); const d = await res.json(); setSpaces(d.spaces || []) }
@@ -68,7 +95,31 @@ function GridTab() {
     } catch { toast('Error', 'error') }
   }
 
-  if (loading || !data) return <Skeleton className="h-96" />
+  if (loading) return <Skeleton className="h-96" />
+
+  // Sin campaña activa: mostrar empty-state claro (admins pueden crear la campaña aquí)
+  if (!data) {
+    const isAdmin = session?.user?.role === 'ADMIN' || session?.user?.role === 'SADMIN'
+    return (
+      <Card>
+        <CardContent className="py-14 text-center">
+          <Grid3x3 className="size-12 mx-auto text-muted-foreground/40 mb-4" />
+          <p className="font-semibold text-lg">El Grid aún no está publicado</p>
+          <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
+            {isAdmin
+              ? 'No existe una campaña activa. Crea la campaña del año para habilitar los 12 meses con 300 espacios QR cada uno.'
+              : 'Muy pronto habrá espacios disponibles. Vuelve más tarde.'}
+          </p>
+          {isAdmin && (
+            <Button className="mt-5" onClick={createCampaign} disabled={creating}>
+              {creating ? <Loader2 className="size-4 mr-1.5 animate-spin" /> : <Zap className="size-4 mr-1.5" />}
+              {creating ? 'Creando campaña…' : `Publicar Grid ${new Date().getFullYear()}`}
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <div className="space-y-4">
