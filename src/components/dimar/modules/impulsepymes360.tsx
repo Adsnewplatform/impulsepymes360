@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import Image from 'next/image'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Rocket,
@@ -21,6 +22,11 @@ import {
   Check,
   ChevronRight,
   CreditCard,
+  Bot,
+  Music,
+  Play,
+  Pause,
+  ChevronDown,
 } from 'lucide-react'
 import { useAppStore } from '@/lib/store'
 import type { ModuleId } from '@/lib/types'
@@ -193,6 +199,8 @@ export function ImpulsePymes360Module() {
 
       <CtaPlanes onCta={() => setModule('planes')} />
 
+      <DimaSong onAbrirDima={() => setModule('dima')} />
+
       <Footer onBackToPortal={() => setModule('marketplace')} />
     </div>
   )
@@ -211,6 +219,7 @@ function Navbar({
   const links = [
     { href: '#elementos', label: 'Elementos' },
     { href: '#planes', label: 'Planes' },
+    { href: '#dima', label: 'Dima' },
     { href: '#contacto', label: 'Contacto' },
   ]
   return (
@@ -825,4 +834,376 @@ function scrollTo(id: string) {
   if (typeof document === 'undefined') return
   const el = document.getElementById(id)
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+// ===================== DIMA — LA CANCIÓN DEL ROBOT =====================
+type AudioSlotState = 'loading' | 'ready' | 'missing'
+
+// Detecta si el archivo de audio existe (slot: mientras no exista, muestra "Próximamente")
+function useAudioSlot(src: string): AudioSlotState {
+  const [state, setState] = useState<AudioSlotState>('loading')
+  useEffect(() => {
+    let alive = true
+    fetch(src, { method: 'HEAD' })
+      .then((r) => {
+        if (alive) setState(r.ok ? 'ready' : 'missing')
+      })
+      .catch(() => {
+        if (alive) setState('missing')
+      })
+    return () => {
+      alive = false
+    }
+  }, [src])
+  return state
+}
+
+// Reproductor mínimo: botón play/pausa + barra de progreso, al estilo del portal
+function MiniPlayer({ src, accent, label }: { src: string; accent: string; label: string }) {
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [pct, setPct] = useState(0)
+
+  const toggle = () => {
+    const a = audioRef.current
+    if (!a) return
+    if (playing) a.pause()
+    else void a.play().catch(() => {})
+  }
+
+  return (
+    <div className="flex items-center gap-3 w-full">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={playing ? `Pausar ${label}` : `Reproducir ${label}`}
+        className="shrink-0 inline-flex items-center justify-center rounded-full transition-transform active:scale-95 hover:brightness-110"
+        style={{ width: 42, height: 42, background: accent, color: '#0B1120', boxShadow: `0 0 18px ${accent}55` }}
+      >
+        {playing ? <Pause className="size-5" /> : <Play className="size-5 ml-0.5" />}
+      </button>
+      <div className="h-1.5 rounded-full flex-1 overflow-hidden" style={{ background: C.border }} aria-hidden="true">
+        <div
+          className="h-full rounded-full"
+          style={{ width: `${Math.round(pct * 100)}%`, background: accent, transition: 'width .2s linear' }}
+        />
+      </div>
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="none"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false)
+          setPct(0)
+        }}
+        onTimeUpdate={(e) => {
+          const a = e.currentTarget
+          if (a.duration && Number.isFinite(a.duration)) setPct(a.currentTime / a.duration)
+        }}
+      />
+    </div>
+  )
+}
+
+// Tarjeta de pista: si el mp3 existe muestra el reproductor, si no, "Próximamente"
+function TrackCard({ title, tag, src, accent }: { title: string; tag: string; src: string; accent: string }) {
+  const slot = useAudioSlot(src)
+  return (
+    <div
+      className="rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5"
+      style={{ background: C.card, border: `1px solid ${C.border}` }}
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <Music className="size-4 shrink-0" style={{ color: accent }} />
+          <h4
+            style={{
+              fontFamily: "'Outfit', sans-serif",
+              fontWeight: 700,
+              fontSize: 15.5,
+              color: C.text,
+              lineHeight: 1.3,
+            }}
+          >
+            {title}
+          </h4>
+        </div>
+        <span
+          className="inline-flex mt-2 px-2.5 py-1 rounded-full text-[11px] font-semibold"
+          style={{ background: `${accent}1A`, color: accent, border: `1px solid ${accent}44` }}
+        >
+          {tag}
+        </span>
+      </div>
+      <div className="w-full sm:w-[260px] shrink-0 min-h-[42px] flex items-center">
+        {slot === 'ready' ? (
+          <MiniPlayer src={src} accent={accent} label={title} />
+        ) : slot === 'missing' ? (
+          <span
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold"
+            style={{ background: `${C.muted}22`, color: C.textDim, border: `1px solid ${C.border}` }}
+          >
+            <Clock className="size-3.5" /> Próximamente
+          </span>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+// ---------- Letra completa ----------
+const DIMA_ESTRIBILLO = [
+  'Dima, Dima, busca y encontrarás,',
+  'Dima, Dima, siempre un paso más.',
+  'Tu pregunta, tu salida,',
+  'tu mejor opción está viva.',
+  'Dima, Dima, ven y descúbrelo ya.',
+]
+
+const DIMA_LETRA: { tag: string; color: string; lines: string[] }[] = [
+  {
+    tag: 'Intro · Voz de Dima',
+    color: C.gold,
+    lines: ['¿Qué buscas? Te ayudo a encontrarlo.'],
+  },
+  {
+    tag: 'Verso 1',
+    color: C.cyan,
+    lines: [
+      'Tienes una pregunta dando vueltas en tu mente,',
+      'una idea que se enciende, un camino diferente.',
+      'No te quedes esperando, pon tu mundo a funcionar,',
+      'Dima prende la señal y te ayuda a comenzar.',
+    ],
+  },
+  {
+    tag: 'Pre-estribillo',
+    color: C.purple,
+    lines: ['Un toque, una señal,', 'la respuesta llegará.'],
+  },
+  { tag: 'Estribillo', color: C.emerald, lines: DIMA_ESTRIBILLO },
+  {
+    tag: 'Verso 2 · Rap',
+    color: C.pink,
+    lines: [
+      'De la duda a la idea, de la idea a la acción,',
+      'Dima conecta los puntos con precisión.',
+      'Rápido, claro, contigo en el camino,',
+      'un robot con visión y un futuro compartido.',
+      'No importa dónde empieces ni lo que quieras crear,',
+      'si hay algo que estás buscando, Dima te va a acompañar.',
+    ],
+  },
+  {
+    tag: 'Pre-estribillo',
+    color: C.purple,
+    lines: ['Un toque, una señal,', 'la respuesta llegará.'],
+  },
+  { tag: 'Estribillo', color: C.emerald, lines: DIMA_ESTRIBILLO },
+  {
+    tag: 'Puente',
+    color: C.sky,
+    lines: [
+      'Cuando el mundo diga “no sé”,',
+      'Dima dice “vamos a ver”.',
+      'Una búsqueda, una oportunidad,',
+      'abre la puerta a lo que vendrá.',
+    ],
+  },
+  {
+    tag: 'Estribillo final',
+    color: C.gold,
+    lines: [
+      'Dima, Dima, busca y encontrarás,',
+      'Dima, Dima, siempre un paso más.',
+      'Tu pregunta, tu salida,',
+      'tu mejor opción está viva.',
+      'Dima, Dima, ¡tu mundo empieza ya!',
+      'Dima, Dima… busca y encontrarás.',
+    ],
+  },
+  {
+    tag: 'Outro',
+    color: C.emerald,
+    lines: ['Dima. Busca. Encuentra. Listo.'],
+  },
+]
+
+// ---------- Sección: Conoce a Dima + su canción ----------
+function DimaSong({ onAbrirDima }: { onAbrirDima: () => void }) {
+  const [letraOpen, setLetraOpen] = useState(false)
+  return (
+    <section id="dima" style={{ padding: '56px 0', scrollMarginTop: 128 }}>
+      <div className="max-w-[1280px] mx-auto px-4">
+        <div className="grid md:grid-cols-[400px_1fr] gap-6 md:gap-10 items-start">
+          {/* Retrato del robot */}
+          <div
+            className="relative rounded-3xl overflow-hidden"
+            style={{ border: `1px solid ${C.borderLight}`, background: C.card }}
+          >
+            <Image
+              src="/images/dima-robot.png"
+              alt="Robot Dima cantando con su micrófono, rodeado de notas musicales y ondas de sonido"
+              width={1024}
+              height={1024}
+              className="w-full h-auto"
+            />
+            <div
+              className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold"
+              style={{
+                background: 'rgba(11, 17, 32, 0.85)',
+                color: C.emerald,
+                border: `1px solid ${C.borderLight}`,
+                backdropFilter: 'blur(6px)',
+              }}
+            >
+              <Bot className="size-3.5" /> Dima · el robot del ecosistema
+            </div>
+          </div>
+
+          {/* Contenido */}
+          <div>
+            <p
+              style={{
+                fontSize: 12,
+                color: C.emerald,
+                textTransform: 'uppercase',
+                letterSpacing: 2,
+                fontWeight: 700,
+                marginBottom: 10,
+              }}
+            >
+              Conoce a Dima · su canción
+            </p>
+            <h2
+              style={{
+                fontFamily: "'Outfit', sans-serif",
+                fontWeight: 800,
+                fontSize: 'clamp(24px, 3.4vw, 36px)',
+                color: C.text,
+                lineHeight: 1.15,
+                letterSpacing: -0.5,
+              }}
+            >
+              “Busca y encontrarás” — <span style={{ color: C.emerald }}>el himno de Dima</span>
+            </h2>
+            <p style={{ color: C.textDim, fontSize: 15, marginTop: 12, lineHeight: 1.6 }}>
+              Dima es el robot buscador del ecosistema: responde en un toque, conecta lo que necesitas
+              con quien lo ofrece y te acompaña de la duda a la solución. Su canción, en pop rock, ya
+              tiene letra — y pronto versión cantada para todo el mundo.
+            </p>
+
+            {/* Saludo oficial */}
+            <div
+              className="rounded-2xl p-4 mt-6"
+              style={{ background: C.card2, border: `1px solid ${C.borderLight}` }}
+            >
+              <div className="flex items-center gap-2.5 mb-3 flex-wrap">
+                <Bot className="size-5 shrink-0" style={{ color: C.emerald }} />
+                <p style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: 15, color: C.text }}>
+                  “¿Qué buscas? Te ayudo a encontrarlo.”
+                </p>
+                <span
+                  className="ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                  style={{ background: `${C.emerald}1A`, color: C.emerald, border: `1px solid ${C.emerald}44` }}
+                >
+                  Voz oficial
+                </span>
+              </div>
+              <MiniPlayer src="/audio/dima-hola.mp3" accent={C.emerald} label="Saludo de Dima" />
+            </div>
+
+            {/* Pistas */}
+            <div className="mt-4 space-y-3">
+              <TrackCard
+                title="Busca y encontrarás"
+                tag="Versión pop rock · himno completo"
+                src="/audio/dima-rock.mp3"
+                accent={C.emerald}
+              />
+              <TrackCard
+                title="Busca y encontrarás (TikTok)"
+                tag="Versión corta hip hop · para TikTok y Reels"
+                src="/audio/dima-tiktok.mp3"
+                accent={C.pink}
+              />
+              <TrackCard
+                title="Gancho — demo de voz del robot"
+                tag="Demo hablada · voz robot de prueba"
+                src="/audio/dima-gancho.mp3"
+                accent={C.gold}
+              />
+            </div>
+
+            {/* Letra */}
+            <div
+              className="rounded-2xl mt-4 overflow-hidden"
+              style={{ background: C.card, border: `1px solid ${C.border}` }}
+            >
+              <button
+                type="button"
+                onClick={() => setLetraOpen(!letraOpen)}
+                aria-expanded={letraOpen}
+                className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:brightness-110"
+                style={{ background: 'transparent' }}
+              >
+                <span
+                  className="flex items-center gap-2.5"
+                  style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: 15, color: C.text }}
+                >
+                  <Music className="size-4" style={{ color: C.cyan }} />
+                  Letra completa — Dima, “Busca y encontrarás”
+                </span>
+                <ChevronDown
+                  className="size-5 shrink-0 transition-transform"
+                  style={{ color: C.textDim, transform: letraOpen ? 'rotate(180deg)' : 'none' }}
+                />
+              </button>
+              {letraOpen && (
+                <div className="scroll-thin overflow-y-auto px-5 pb-5 space-y-4" style={{ maxHeight: 420 }}>
+                  {DIMA_LETRA.map((sec, i) => (
+                    <div key={`${sec.tag}-${i}`}>
+                      <p
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          letterSpacing: 1.5,
+                          textTransform: 'uppercase',
+                          color: sec.color,
+                          marginBottom: 4,
+                        }}
+                      >
+                        {sec.tag}
+                      </p>
+                      {sec.lines.map((l, j) => (
+                        <p key={j} style={{ fontSize: 14, color: C.text, lineHeight: 1.7 }}>
+                          {l}
+                        </p>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* CTA */}
+            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <button
+                onClick={onAbrirDima}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg font-semibold text-sm"
+                style={{ background: C.emerald, color: '#062019' }}
+              >
+                <Bot className="size-5" /> Abrir Robot Dima <ArrowRight className="size-4" />
+              </button>
+              <span style={{ fontSize: 12.5, color: C.muted }}>
+                Versión TikTok: arranca con “¿Qué buscas? Te ayudo a encontrarlo.” y remata con el estribillo.
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
 }

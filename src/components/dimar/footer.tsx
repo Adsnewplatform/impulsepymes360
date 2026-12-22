@@ -75,7 +75,7 @@ export function Footer() {
                     <button
                       type="button"
                       onClick={() => link.module && setModule(link.module)}
-                      className="text-left hover:text-foreground transition-colors"
+                      className="text-left hover:text-foreground transition-colors break-all"
                     >
                       {link.label}
                     </button>
