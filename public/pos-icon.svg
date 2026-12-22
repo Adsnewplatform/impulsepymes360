@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Ícono de la app Dimarclub POS (familia oscura Mi App Delta) -->
+  <rect width="512" height="512" rx="112" fill="#0B1120"/>
+  <rect x="14" y="14" width="484" height="484" rx="98" fill="none" stroke="#243352" stroke-width="10"/>
+  <g transform="translate(112,122) scale(12)" fill="none" stroke="#00D4AA" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="8" cy="21" r="1"/>
+    <circle cx="19" cy="21" r="1"/>
+    <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>
+  </g>
+  <rect x="182" y="388" width="148" height="14" rx="7" fill="#00A886"/>
+</svg>

@@ -4,6 +4,9 @@
  * POS-APP — Punto de Venta tipo app para el Almacén Dimarclub.
  *
  * Se abre directo con dimarclub.com/?module=pos-app (sin pasar por el backoffice).
+ * Instalable como app: en modo kiosco se activa el manifest del POS y el botón
+ * "Instalar app" deja el ícono en el escritorio del dispositivo, que abre
+ * directo a la caja a pantalla completa (PWA standalone).
  * Flujo de caja:
  *  1. Login propio del cajero/despachador (miembro Dimarclub con su código)
  *  2. Catálogo del almacén a un toque
@@ -24,7 +27,7 @@ import { cn } from '@/lib/utils'
 import {
   ScanLine, ShoppingCart, UserRound, LogOut, Banknote, CreditCard, ArrowLeftRight,
   QrCode, Trash2, Plus, Minus, PackageX, Store, CheckCircle2, Loader2, Receipt,
-  Search, X, UserX, Coins, Package,
+  Search, X, UserX, Coins, Package, Smartphone, Maximize2, Minimize2,
 } from 'lucide-react'
 
 // ---------- Paleta oscura (familia Mi App Delta) ----------
@@ -55,6 +58,90 @@ const PAY_METHODS = [
 
 type PayMethod = (typeof PAY_METHODS)[number]['id']
 
+const POS_MANIFEST_HREF = '/dima-pos-manifest.json'
+const POS_THEME_COLOR = '#0B1120'
+
+// ---------- Instalación como app (PWA) ----------
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
+interface InstallApi {
+  canInstall: boolean
+  installed: boolean
+  promptInstall: () => Promise<boolean>
+}
+
+/**
+ * Captura el evento beforeinstallprompt para poder mostrar el botón
+ * "Instalar app" dentro de la interfaz del POS (Chrome/Edge Android y
+ * escritorio). En iOS no existe el evento: ahí se usa el hint de
+ * "Agregar a pantalla de inicio".
+ */
+function usePwaInstall(): InstallApi {
+  const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null)
+  const [installed, setInstalled] = useState(false)
+
+  useEffect(() => {
+    const standalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (navigator as unknown as { standalone?: boolean }).standalone === true
+    if (standalone) setInstalled(true)
+
+    const onPrompt = (e: Event) => {
+      e.preventDefault()
+      setDeferred(e as BeforeInstallPromptEvent)
+    }
+    const onInstalled = () => {
+      setInstalled(true)
+      setDeferred(null)
+    }
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt)
+      window.removeEventListener('appinstalled', onInstalled)
+    }
+  }, [])
+
+  const promptInstall = useCallback(async () => {
+    if (!deferred) return false
+    try {
+      await deferred.prompt()
+      const choice = await deferred.userChoice
+      setDeferred(null)
+      return choice.outcome === 'accepted'
+    } catch {
+      return false
+    }
+  }, [deferred])
+
+  return { canInstall: !!deferred && !installed, installed, promptInstall }
+}
+
+// ---------- Pantalla completa (modo kiosco físico) ----------
+function useFullscreen() {
+  const [isFs, setIsFs] = useState(false)
+
+  useEffect(() => {
+    const onChange = () => setIsFs(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+
+  const toggle = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      // iOS Safari no soporta requestFullscreen — se ignora silenciosamente
+    }
+  }, [])
+
+  return { isFs, toggle }
+}
+
 // ---------- Tipos ----------
 interface BootUser { id: string; name: string; email: string; role: string; affiliateCode?: string | null; phone?: string | null }
 interface BootSupplier { id: string; companyName: string; city?: string | null; phone?: string | null; verified: boolean }
@@ -79,6 +166,7 @@ interface ReceiptOrder {
 export function PosAppModule() {
   const { status } = useSession()
   const toast = useAppStore((s) => s.toast)
+  const install = usePwaInstall()
 
   const [boot, setBoot] = useState<Boot | null>(null)
   const [denied, setDenied] = useState<'noaccess' | 'nosupplier' | null>(null)
@@ -118,6 +206,41 @@ export function PosAppModule() {
     if (status === 'authenticated') load()
   }, [status, load])
 
+  // Modo kiosco: activar el manifest del POS (para que el dispositivo instale
+  // la "app de caja" que abre directo aquí) + service worker + color de tema.
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
+    const prevHref = link?.getAttribute('href') ?? null
+    if (link) link.setAttribute('href', POS_MANIFEST_HREF)
+    else {
+      const created = document.createElement('link')
+      created.setAttribute('rel', 'manifest')
+      created.setAttribute('href', POS_MANIFEST_HREF)
+      document.head.appendChild(created)
+    }
+
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    const prevTheme = meta?.getAttribute('content') ?? null
+    if (meta) meta.setAttribute('content', POS_THEME_COLOR)
+    else {
+      const createdMeta = document.createElement('meta')
+      createdMeta.setAttribute('name', 'theme-color')
+      createdMeta.setAttribute('content', POS_THEME_COLOR)
+      document.head.appendChild(createdMeta)
+    }
+
+    // Requisito de instalabilidad en Chrome (SW network-first, no interfiere con la API)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw-dima.js').catch(() => {})
+    }
+
+    return () => {
+      if (prevHref && link) link.setAttribute('href', prevHref)
+      else document.querySelector('link[rel="manifest"]')?.remove()
+      if (prevTheme && meta) meta.setAttribute('content', prevTheme)
+    }
+  }, [])
+
   const refreshBoot = useCallback(async () => {
     try {
       const res = await fetch('/api/pos/bootstrap')
@@ -132,7 +255,7 @@ export function PosAppModule() {
   const showLogin = (status === 'unauthenticated' || sessionInvalid) && !boot
 
   if (status === 'loading' && !boot) return <Splash />
-  if (showLogin) return <LoginGate onLogin={load} onBusyChange={setLoggingIn} busy={loggingIn} />
+  if (showLogin) return <LoginGate onLogin={load} onBusyChange={setLoggingIn} busy={loggingIn} install={install} />
   if (netError && !boot) return <BlockedScreen
     icon={<ScanLine className="size-10" style={{ color: C.amber }} />}
     title="No se pudo conectar"
@@ -152,7 +275,7 @@ export function PosAppModule() {
   />
 
   if (!boot) return <Splash />
-  return <PosMain boot={boot} onRefresh={refreshBoot} onToast={toast} />
+  return <PosMain boot={boot} onRefresh={refreshBoot} onToast={toast} install={install} />
 }
 
 // ---------- Splash ----------
@@ -169,10 +292,11 @@ function Splash() {
 }
 
 // ---------- Login propio del POS ----------
-function LoginGate({ onLogin, onBusyChange, busy }: {
+function LoginGate({ onLogin, onBusyChange, busy, install }: {
   onLogin: () => Promise<void>
   onBusyChange: (b: boolean) => void
   busy: boolean
+  install: InstallApi
 }) {
   const toast = useAppStore((s) => s.toast)
   const [email, setEmail] = useState('')
@@ -233,6 +357,32 @@ function LoginGate({ onLogin, onBusyChange, busy }: {
         <p className="text-[11px] text-center" style={{ color: C.muted }}>
           Solo personal autorizado. Cada venta queda registrada en Dimarclub con tu código de cajero.
         </p>
+
+        {/* Instalar la app en este dispositivo */}
+        <div className="rounded-xl p-3 flex items-center gap-3" style={{ background: C.card2, border: `1px solid ${C.border}` }}>
+          <div className="size-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: C.card }}>
+            <Smartphone className="size-4" style={{ color: C.emerald }} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold" style={{ color: C.text }}>Instalar como app</p>
+            <p className="text-[11px] leading-snug" style={{ color: C.muted }}>
+              {install.canInstall
+                ? 'Deja la caja abierta a un toque en este dispositivo.'
+                : install.installed
+                  ? 'Ya está instalada en este dispositivo.'
+                  : 'Menú del navegador → «Agregar a pantalla de inicio».'}
+            </p>
+          </div>
+          {install.canInstall && (
+            <Button
+              size="sm" className="h-8 font-bold shrink-0"
+              style={{ background: C.emerald, color: '#04211B' }}
+              onClick={() => install.promptInstall()}
+            >
+              Instalar
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -272,11 +422,13 @@ function BlockedScreen({ icon, title, text, retryLabel, onRetry }: {
 }
 
 // ---------- POS principal ----------
-function PosMain({ boot, onRefresh, onToast }: {
+function PosMain({ boot, onRefresh, onToast, install }: {
   boot: Boot
   onRefresh: () => Promise<void>
   onToast: (msg: string, type?: 'success' | 'error' | 'info' | 'warning') => void
+  install: InstallApi
 }) {
+  const fs = useFullscreen()
   const [cart, setCart] = useState<CartLine[]>([])
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<string>('todas')
@@ -440,6 +592,24 @@ function PosMain({ boot, onRefresh, onToast }: {
               )}
             </div>
           </div>
+          {install.canInstall && (
+            <Button
+              size="sm" onClick={() => install.promptInstall()}
+              className="h-9 gap-1.5 font-bold"
+              style={{ background: C.emerald, color: '#04211B' }}
+            >
+              <Smartphone className="size-4" /> <span className="hidden sm:inline">Instalar app</span>
+            </Button>
+          )}
+          <Button
+            variant="outline" size="sm" onClick={fs.toggle}
+            className="h-9 gap-1.5"
+            style={{ borderColor: C.border, color: C.textDim, background: 'transparent' }}
+            aria-label={fs.isFs ? 'Salir de pantalla completa' : 'Pantalla completa'}
+          >
+            {fs.isFs ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+            <span className="hidden sm:inline">{fs.isFs ? 'Salir' : 'Pantalla completa'}</span>
+          </Button>
           <Button
             variant="outline" size="sm" onClick={signOutCashier}
             className="h-9 gap-1.5"
