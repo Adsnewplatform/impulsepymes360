@@ -29,6 +29,7 @@ export type ModuleId =
   | 'fuerza'
   | 'automatizacion'
   | 'courier-app'
+  | 'pos-app'
   | 'site-admin'
   | 'zones'
   | 'grid'

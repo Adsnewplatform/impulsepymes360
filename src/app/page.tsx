@@ -32,6 +32,7 @@ import { PlanesModule } from '@/components/dimar/modules/planes'
 import { FuerzaDeltaModule } from '@/components/dimar/modules/fuerza-delta'
 import { DimarClubModule } from '@/components/dimar/modules/dimarclub'
 import { CourierAppModule } from '@/components/dimar/modules/courier-app'
+import { PosAppModule } from '@/components/dimar/modules/pos-app'
 import { PubliBagsModule } from '@/components/dimar/modules/publibags'
 import { ImpulsePymes360Module } from '@/components/dimar/modules/impulsepymes360'
 import { CooperativaModule } from '@/components/dimar/modules/cooperativa'
@@ -110,7 +111,7 @@ function HomeContent() {
           'impulse', 'impulse-wizard', 'web-express', 'site-admin', 'zones',
           'grid', 'bag-plan', 'planes', 'fuerza-delta', 'dimarclub',
           'impulsepymes360', 'directorio', 'fuerza', 'automatizacion',
-          'courier-app', 'cooperativa', 'supplier-backoffice', 'affiliate-backoffice',
+          'courier-app', 'pos-app', 'cooperativa', 'supplier-backoffice', 'affiliate-backoffice',
           'partner-backoffice', 'alertas', 'finanzas', 'ofertas', 'ofertas-admin',
           'cpa-tasks', 'cpa-admin', 'album', 'album-admin', 'presentacion',
           'ferias', 'embudos', 'facturacion', 'ai-hub', 'formularios',
@@ -177,6 +178,7 @@ function HomeContent() {
       case 'fuerza-delta': return <FuerzaDeltaModule />
       case 'dimarclub': return <DimarClubModule />
       case 'courier-app': return <CourierAppModule />
+      case 'pos-app': return <PosAppModule />
       case 'publibags': return <PubliBagsModule />
       case 'impulsepymes360': return <ImpulsePymes360Module />
       case 'cooperativa': return <CooperativaModule />
@@ -214,14 +216,18 @@ function HomeContent() {
     }
   }
 
+  // Modo kiosco: el POS tipo app se muestra a pantalla completa, sin la
+  // navegación del sitio (para la caja del almacén).
+  const isKiosk = activeModule === 'pos-app'
+
   return (
     <div className="min-h-screen flex flex-col bg-background bg-pattern">
-      <TopNav />
+      {!isKiosk && <TopNav />}
       <main className="flex-1 w-full">
         {renderModule()}
       </main>
-      <Footer />
-      <CartDrawer />
+      {!isKiosk && <Footer />}
+      {!isKiosk && <CartDrawer />}
     </div>
   )
 }
