@@ -27,6 +27,7 @@ import {
   Play,
   Pause,
   ChevronDown,
+  Youtube,
 } from 'lucide-react'
 import { useAppStore } from '@/lib/store'
 import type { ModuleId } from '@/lib/types'
@@ -953,6 +954,94 @@ function TrackCard({ title, tag, src, accent }: { title: string; tag: string; sr
   )
 }
 
+// Video oficial de la canción (canal de YouTube de Dimarclub)
+// Fachada: miniatura + botón play; el iframe de YouTube solo carga al hacer clic.
+function VideoOficial() {
+  const [playing, setPlaying] = useState(false)
+  return (
+    <div
+      className="rounded-2xl overflow-hidden"
+      style={{ background: C.card, border: `1px solid ${C.border}` }}
+    >
+      <div className="relative w-full" style={{ aspectRatio: '16 / 9' }}>
+        {playing ? (
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/Grd8Y11mU8o?autoplay=1&rel=0"
+            title="Video oficial — Dima, Busca y encontrarás"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+            className="absolute inset-0 size-full"
+            style={{ border: 0 }}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setPlaying(true)}
+            aria-label="Reproducir el video oficial de la canción de Dima"
+            className="absolute inset-0 size-full group cursor-pointer"
+          >
+            <Image
+              src="/images/dima-video-thumb.jpg"
+              alt="Miniatura del video oficial de la canción de Dima — Busca y encontrarás"
+              width={1280}
+              height={720}
+              className="absolute inset-0 size-full object-cover"
+            />
+            <span
+              className="absolute inset-0 transition-colors group-hover:brightness-110"
+              style={{
+                background:
+                  'linear-gradient(to top, rgba(11,17,32,.78) 0%, rgba(11,17,32,.18) 55%, rgba(11,17,32,.08) 100%)',
+              }}
+              aria-hidden="true"
+            />
+            <span
+              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-full transition-transform group-hover:scale-105"
+              style={{
+                width: 64,
+                height: 64,
+                background: C.emerald,
+                color: '#0B1120',
+                boxShadow: '0 0 30px rgba(0,212,170,.45)',
+              }}
+              aria-hidden="true"
+            >
+              <Play className="size-7 ml-1" />
+            </span>
+            <span
+              className="absolute left-4 right-4 bottom-3 flex items-center justify-between gap-3"
+              aria-hidden="true"
+            >
+              <span
+                style={{
+                  fontFamily: "'Outfit', sans-serif",
+                  fontWeight: 700,
+                  fontSize: 14.5,
+                  color: C.text,
+                  textShadow: '0 1px 8px rgba(11,17,32,.8)',
+                }}
+              >
+                Video oficial — “Busca y encontrarás”
+              </span>
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                style={{
+                  background: 'rgba(11,17,32,.82)',
+                  color: C.emerald,
+                  border: `1px solid ${C.borderLight}`,
+                }}
+              >
+                <Youtube className="size-3" /> DIMARCLUB · YouTube
+              </span>
+            </span>
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ---------- Letra completa ----------
 const DIMA_ESTRIBILLO = [
   'Dima, Dima, busca y encontrarás,',
@@ -1091,8 +1180,8 @@ function DimaSong({ onAbrirDima }: { onAbrirDima: () => void }) {
             </h2>
             <p style={{ color: C.textDim, fontSize: 15, marginTop: 12, lineHeight: 1.6 }}>
               Dima es el robot buscador del ecosistema: responde en un toque, conecta lo que necesitas
-              con quien lo ofrece y te acompaña de la duda a la solución. Su canción, en pop rock, ya
-              tiene letra — y pronto versión cantada para todo el mundo.
+              con quien lo ofrece y te acompaña de la duda a la solución. Su himno en pop rock ya
+              tiene video oficial en el canal de Dimarclub — dale play.
             </p>
 
             {/* Saludo oficial */}
@@ -1117,12 +1206,7 @@ function DimaSong({ onAbrirDima }: { onAbrirDima: () => void }) {
 
             {/* Pistas */}
             <div className="mt-4 space-y-3">
-              <TrackCard
-                title="Busca y encontrarás"
-                tag="Versión pop rock · himno completo"
-                src="/audio/dima-rock.mp3"
-                accent={C.emerald}
-              />
+              <VideoOficial />
               <TrackCard
                 title="Busca y encontrarás (TikTok)"
                 tag="Versión corta hip hop · para TikTok y Reels"
