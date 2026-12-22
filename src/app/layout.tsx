@@ -13,18 +13,20 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "Dimarclub — Marketplace B2C con red de afiliados",
+  title: "ImpulsePymes360 — El sistema que impulsa tu negocio",
   description:
-    "Dimarclub es un marketplace B2C con comisiones por ventas, red de afiliados de 3 niveles, beneficios exclusivos para clientes, socios capitalistas, logística integrada y CRM.",
+    "ImpulsePymes360 es el ecosistema de marketing integral para PYMEs: Dimarclub (marketplace B2C con red de afiliados de 3 niveles), PubliBags, Fuerza Delta, Web Express, Directorio360 y más, en una sola plataforma.",
   keywords: [
-    "Dimarclub", "marketplace", "afiliados", "B2C", "comisiones",
-    "red de afiliados", "logística", "CRM", "email marketing", "Ecuador",
+    "ImpulsePymes360", "Dimarclub", "marketplace", "afiliados", "B2C", "comisiones",
+    "red de afiliados", "PubliBags", "Fuerza Delta", "Web Express", "Directorio360",
+    "logística", "CRM", "email marketing", "Ecuador",
   ],
   icons: { icon: "/icon.png", apple: "/icon.png", shortcut: "/icon.png" },
   openGraph: {
-    title: "Dimarclub",
-    description: "Compra, recomienda y gana. El marketplace con comunidad.",
-    siteName: "Dimarclub",
+    title: "ImpulsePymes360",
+    description:
+      "El sistema que impulsa tu negocio. Compra, recomienda y gana con Dimarclub, un elemento del ecosistema ImpulsePymes360.",
+    siteName: "ImpulsePymes360",
     images: [{ url: "/icon.png" }],
     type: "website",
   },

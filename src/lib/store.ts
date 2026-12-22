@@ -41,7 +41,9 @@ export const useAppStore = create<AppState>()(
       currentUser: null, // se sincroniza con la DB al cargar el topbar
       setUser: (u) => set({ currentUser: u }),
 
-      activeModule: 'marketplace',
+      // Portada principal del sitio: portal del ecosistema ImpulsePymes360
+      // (Dimarclub es un elemento del ecosistema y vive como módulo interno).
+      activeModule: 'impulsepymes360',
       setModule: (m) => set({ activeModule: m }),
 
       cart: [],

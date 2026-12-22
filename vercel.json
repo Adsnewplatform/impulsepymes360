@@ -4,6 +4,20 @@
   "buildCommand": "next build",
   "installCommand": "npm install",
   "regions": ["iad1"],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "impulsepymes360.com" }],
+      "destination": "https://dimarclub.com/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www.impulsepymes360.com" }],
+      "destination": "https://dimarclub.com/:path*",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
