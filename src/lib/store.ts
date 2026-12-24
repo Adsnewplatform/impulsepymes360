@@ -79,7 +79,27 @@ export const useAppStore = create<AppState>()(
     {
       name: 'dimarclub-store',
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ activeModule: s.activeModule, cart: s.cart }),
+      // El aterrizaje en dimarclub.com SIEMPRE es el sitio satélite
+      // ImpulsePymes360 (decisión de la fundadora). Por eso activeModule NO se
+      // persiste: si se guardara, al recargar se restauraba el último módulo
+      // abierto y el visitante era "expulsado" del aterrizaje sin tiempo de
+      // leerlo. Única excepción: el POS kiosco (pos-app) — si el navegador de
+      // la caja se recarga, vuelve al POS y no al aterrizaje.
+      partialize: (s) => ({
+        cart: s.cart,
+        ...(s.activeModule === 'pos-app' ? { activeModule: 'pos-app' as const } : {}),
+      }),
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<AppState>
+        const restored = { ...current, ...p } as AppState
+        // Guarda anti-valores heredados: versiones anteriores persistían
+        // cualquier módulo. Solo se acepta restaurar el POS kiosco; todo lo
+        // demás vuelve al aterrizaje del sitio satélite.
+        if (restored.activeModule !== 'pos-app') {
+          restored.activeModule = current.activeModule
+        }
+        return restored
+      },
     }
   )
 )

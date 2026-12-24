@@ -9,7 +9,7 @@ export const ROLE_MODULES: Record<UserRole, ModuleId[] | '*'> = {
   AFFILIATE: ['impulsepymes360', 'marketplace', 'affiliates', 'benefits', 'social-bio', 'grid', 'bag-plan', 'publibags', 'planes', 'fuerza-delta', 'dimarclub', 'cooperativa', 'affiliate-backoffice', 'alertas', 'directorio', 'ofertas', 'cpa-tasks', 'album', 'presentacion', 'ai-hub', 'cursos', 'reservas', 'bag-investment', 'dima'],
   SOPER: ['impulsepymes360', 'marketplace', 'affiliates', 'benefits', 'social-bio', 'grid', 'bag-plan', 'publibags', 'planes', 'fuerza-delta', 'dimarclub', 'cooperativa', 'affiliate-backoffice', 'alertas', 'directorio', 'ofertas', 'cpa-tasks', 'album', 'presentacion', 'ai-hub', 'cursos', 'reservas', 'bag-investment', 'dima', 'courier-app', 'fuerza'],
   SUPPLIER: ['impulsepymes360', 'marketplace', 'suppliers', 'logistics', 'web-express', 'publibags', 'bag-plan', 'planes', 'fuerza-delta', 'directorio', 'social', 'social-studio', 'social-bio', 'social-automation', 'impulse', 'impulse-wizard', 'grid', 'supplier-backoffice', 'pos-app', 'alertas', 'ofertas', 'cpa-tasks', 'album', 'presentacion', 'embudos', 'facturacion', 'ai-hub', 'formularios', 'encuestas', 'resenas', 'citas', 'bandeja', 'cursos', 'chat', 'reservas', 'reservas-admin', 'bag-investment', 'dima'],
-  COURIER: ['marketplace', 'courier-app', 'fuerza'],
+  COURIER: ['impulsepymes360', 'marketplace', 'courier-app', 'fuerza'],
   PARTNER: ['impulsepymes360', 'marketplace', 'partners', 'benefits', 'bag-plan', 'publibags', 'planes', 'fuerza-delta', 'dimarclub', 'cooperativa', 'partner-backoffice', 'directorio', 'ofertas', 'cpa-tasks', 'album', 'presentacion', 'ai-hub', 'cursos', 'reservas', 'bag-investment', 'dima'],
 }
 
