@@ -467,10 +467,16 @@ export async function POST(req: NextRequest) {
         answer = raw.replace(/^["“”']+|["“”']+$/g, '')
         if (!answer) throw new Error('respuesta vacía')
       } catch {
-        // Fallback sin IA: nunca falla la búsqueda por la respuesta conversacional.
+        // Fallback sin IA (p.ej. runtime sin salida a la pasarela del SDK):
+        // recomendación compuesta 100% con datos reales del listado.
+        const names = businessResults
+          .slice(0, 3)
+          .map((r) => `${r.name}${r.city ? ` (${r.city})` : ''}`)
+        const mas = businessResults.length > 3 ? ' y más' : ''
         answer =
-          `¡Busca y encontrarás! Para "${q}" te encontré ${businessResults.length === 1 ? 'este negocio' : `${businessResults.length} negocios`} en Dimarclub. ` +
-          `Mira las opciones de abajo, visita su tienda o escríbele por WhatsApp — están listos para atenderte.`
+          businessResults.length === 1
+            ? `¡Busca y encontrarás! Para "${q}" te encontré este negocio en Dimarclub: ${names[0]}. Visita su tienda o escríbele por WhatsApp — están listos para atenderte.`
+            : `¡Busca y encontrarás! Para "${q}" te encontré ${businessResults.length} negocios en Dimarclub: ${names.join(', ')}${mas}. Visita su tienda o escríbele por WhatsApp — están listos para atenderte.`
       }
     } else {
       answerType = 'NO_BUSINESSES'
