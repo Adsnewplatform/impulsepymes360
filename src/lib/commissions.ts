@@ -1,10 +1,10 @@
 import type { Prisma } from '@prisma/client'
 
 // Fuente única del cálculo de comisiones de red por venta del marketplace.
-// Regla vigente: 1 % de la base comisionable a cada uno de los 3 niveles de patrocinadores
-// (suma 3 %, que es la comisión que retiene la plataforma). Sin comisión por autoconsumo.
+// Regla vigente (decisión de negocio): 3 % de la base comisionable a CADA uno de los
+// 3 niveles de patrocinadores (suma 9 % de red total). Sin comisión por autoconsumo.
 export const NETWORK_LEVELS = 3
-export const NETWORK_RATE_PER_LEVEL = 1 // %
+export const NETWORK_RATE_PER_LEVEL = 3 // %
 
 /**
  * Crea las comisiones de red de un pedido. Es idempotente: si el pedido ya tiene

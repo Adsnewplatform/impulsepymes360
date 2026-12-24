@@ -187,7 +187,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // ===== Generar comisiones marketplace (1% N1 + 1% N2 + 1% N3) =====
+  // ===== Generar comisiones marketplace (3% N1 + 3% N2 + 3% N3) =====
   try {
     if (marketplaceSubtotal > 0) {
       const sponsors = []
@@ -203,16 +203,16 @@ export async function POST(req: NextRequest) {
         current = sponsor
       }
 
-      // N1 = sponsors[0], N2 = sponsors[1], N3 = sponsors[2] — 1% cada uno
+      // N1 = sponsors[0], N2 = sponsors[1], N3 = sponsors[2] — 3% cada uno
       if (sponsors[0]) {
         await db.commission.create({
           data: {
             userId: sponsors[0].id,
             orderId: order.id,
             sourceUserId: buyerUser.id,
-            amount: +(marketplaceSubtotal * 0.01).toFixed(2),
+            amount: +(marketplaceSubtotal * 0.03).toFixed(2),
             level: 1,
-            rate: 1,
+            rate: 3,
             status: 'PENDING',
           },
         })
@@ -223,9 +223,9 @@ export async function POST(req: NextRequest) {
             userId: sponsors[1].id,
             orderId: order.id,
             sourceUserId: buyerUser.id,
-            amount: +(marketplaceSubtotal * 0.01).toFixed(2),
+            amount: +(marketplaceSubtotal * 0.03).toFixed(2),
             level: 2,
-            rate: 1,
+            rate: 3,
             status: 'PENDING',
           },
         })
@@ -236,9 +236,9 @@ export async function POST(req: NextRequest) {
             userId: sponsors[2].id,
             orderId: order.id,
             sourceUserId: buyerUser.id,
-            amount: +(marketplaceSubtotal * 0.01).toFixed(2),
+            amount: +(marketplaceSubtotal * 0.03).toFixed(2),
             level: 3,
-            rate: 1,
+            rate: 3,
             status: 'PENDING',
           },
         })

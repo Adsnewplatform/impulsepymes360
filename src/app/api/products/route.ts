@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireRole } from '@/lib/security/auth'
+import { ensureDimaCardPacks } from '@/lib/seed-tarjetas'
 
 export async function GET(req: NextRequest) {
+  // Seed idempotente de los packs de tarjetas Dima (una sola vez por instancia)
+  try {
+    await ensureDimaCardPacks()
+  } catch (seedErr) {
+    console.error('[products] seed tarjetas:', seedErr)
+  }
+
   const { searchParams } = new URL(req.url)
   const q = searchParams.get('q') || ''
   const categoryId = searchParams.get('categoryId')

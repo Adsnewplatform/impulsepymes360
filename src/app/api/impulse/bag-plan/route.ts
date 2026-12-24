@@ -433,7 +433,7 @@ export async function PATCH(req: NextRequest) {
       const type = body.type || 'QR'
       const imageUrl = body.imageUrl || null
       const cashback = +(price * 0.03).toFixed(2) // N0: 3%
-      const sponsorCommission = +(price * 0.02).toFixed(2) // N1-N3: 2%
+      const sponsorCommission = +(price * 0.03).toFixed(2) // N1-N3: 3%
 
       // Transacción atómica: Partner + PartnerContribution + CooperativeAccount +
       // DEPOSIT + N0 cashback + cadena de sponsors (Commission + COMMISSION_MARKETPLACE) +
@@ -548,7 +548,7 @@ export async function PATCH(req: NextRequest) {
               sourceUserId: user.id,
               amount: sponsorCommission,
               level: lvl,
-              rate: 2,
+              rate: 3,
               status: 'PENDING',
             },
           })

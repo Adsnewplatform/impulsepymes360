@@ -121,8 +121,10 @@ function HomeContent() {
         ] as const
         if (validModules.includes(moduleParam as any)) {
           setModule(moduleParam as any)
-          // Limpiar el query param sin recargar
-          window.history.replaceState({}, '', '/')
+          // Limpiar el query param sin recargar — pero conservar ?ref= (red de tarjetas Dima:
+          // el registro lee el código de patrocinador de la URL al abrir el formulario)
+          const refParam = params.get('ref')
+          window.history.replaceState({}, '', refParam ? `/?ref=${encodeURIComponent(refParam)}` : '/')
         }
       }
     }

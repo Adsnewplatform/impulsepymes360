@@ -25,6 +25,7 @@ import { useAppStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { CpaTasksModule } from './cpa-tasks'
 import { OnboardingTasksPanel } from '@/components/dimar/onboarding-tasks-panel'
+import { AffiliateCardPrintDialog } from './affiliate-card-print'
 
 const fmtUsd = (n: number) => `$${(n || 0).toFixed(2)}`
 
@@ -262,6 +263,11 @@ function MarketingTab() {
               <Input readOnly value={`${typeof window !== 'undefined' ? window.location.origin : ''}/?ref=${currentUser?.affiliateCode || ''}`} className="text-xs" />
               <Button size="sm" onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/?ref=${currentUser?.affiliateCode}`); toast('Enlace copiado', 'success') }}><Copy className="size-4" /></Button>
             </div>
+            <div className="flex flex-wrap items-center gap-2 mt-3">
+              <AffiliateCardPrintDialog name={currentUser?.name || ''} code={currentUser?.affiliateCode || ''} />
+              <span className="text-xs text-muted-foreground">Reciclarte imprime tus tarjetas con este mismo QR — imprímelas en casa mientras llegan tus packs.</span>
+            </div>
+            <RefHitsBadge code={currentUser?.affiliateCode || ''} />
           </div>
           <div>
             <p className="text-sm font-medium mb-3">Compartir productos</p>
@@ -363,6 +369,27 @@ function CooperativeTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
+
+// ============ CONTADOR DE ESCANEOS DEL QR ============
+// Muestra cuántas personas llegaron por el QR del afiliado y cuántas se registraron en su red.
+function RefHitsBadge({ code }: { code: string }) {
+  const [stats, setStats] = useState<{ hits: number; referrals: number } | null>(null)
+  useEffect(() => {
+    if (!code) return
+    fetch('/api/affiliates/qr-stats')
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (d) setStats({ hits: d.hits || 0, referrals: d.referrals || 0 }) })
+      .catch(() => {})
+  }, [code])
+
+  if (!stats) return null
+  return (
+    <div className="flex flex-wrap gap-2 mt-3">
+      <Badge className="bg-emerald-100 text-emerald-700 border border-emerald-200"><QrCode className="size-3 mr-1" /> {stats.hits} escaneos de mi QR</Badge>
+      <Badge className="bg-amber-100 text-amber-700 border border-amber-200"><Users className="size-3 mr-1" /> {stats.referrals} personas en mi red directa</Badge>
     </div>
   )
 }

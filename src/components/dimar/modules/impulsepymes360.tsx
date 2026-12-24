@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { useAppStore } from '@/lib/store'
 import type { ModuleId } from '@/lib/types'
+import { DimaDoorDialog } from './dima-door-dialog'
 
 // ---------- Paleta oscura ----------
 const C = {
@@ -203,6 +204,9 @@ export function ImpulsePymes360Module() {
       <DimaSong onAbrirDima={() => setModule('dima')} />
 
       <Footer onBackToPortal={() => setModule('marketplace')} />
+
+      {/* Aterrizaje de la red de tarjetas Dima (?ref=) — puertas de registro */}
+      <DimaDoorDialog />
     </div>
   )
 }

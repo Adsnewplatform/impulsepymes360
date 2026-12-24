@@ -726,6 +726,16 @@ model SiteSettings {
   updatedAt     DateTime @updatedAt
 }
 
+// Escaneos de tarjetas Dima: cada visita que llega con ?ref=CODIGO registra un hit
+// para que el dueño del código mida cuánta gente llega por su red de tarjetas.
+model RefHit {
+  id        String   @id @default(cuid())
+  code      String
+  createdAt DateTime @default(now())
+
+  @@index([code])
+}
+
 model Banner {
   id            String   @id @default(cuid())
   title         String
