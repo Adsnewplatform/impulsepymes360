@@ -29,6 +29,12 @@ model User {
   referrals  User[]   @relation("Referrals")
   affiliateCode String?
 
+  // Jerarquía organizacional: Admin de proyecto → su equipo (sopers, secretarias)
+  adminId      String?
+  admin        User?   @relation("TeamMembers", fields: [adminId], references: [id])
+  teamMembers  User[]  @relation("TeamMembers")
+  projectName  String? // nombre del proyecto que lidera (solo ADMIN)
+
   supplier   Supplier?
   courier    Courier?
   partner    Partner?

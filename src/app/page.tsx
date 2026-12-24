@@ -66,6 +66,7 @@ import { ReservasAdminModule } from '@/components/dimar/modules/reservas-admin'
 import { BagInvestmentModule } from '@/components/dimar/modules/bag-investment'
 import { DimaModule } from '@/components/dimar/modules/dima'
 import { DimaAdminModule } from '@/components/dimar/modules/dima-admin'
+import { EquipoModule } from '@/components/dimar/modules/equipo'
 import { ContentCreatorModule } from '@/components/dimar/modules/content-creator'
 import { Footer } from '@/components/dimar/footer'
 import { canAccessModule, defaultModuleForRole } from '@/lib/permissions'
@@ -118,7 +119,7 @@ function HomeContent() {
           'ferias', 'embudos', 'facturacion', 'ai-hub', 'formularios',
           'encuestas', 'resenas', 'citas', 'bandeja', 'cursos', 'chat',
           'reservas', 'reservas-admin', 'bag-investment', 'dima', 'dima-admin',
-          'content-creator',
+          'equipo', 'content-creator',
         ] as const
         if (validModules.includes(moduleParam as any)) {
           setModule(moduleParam as any)
@@ -267,6 +268,7 @@ function HomeContent() {
       case 'bag-investment': return <BagInvestmentModule />
       case 'dima': return <DimaModule />
       case 'dima-admin': return <DimaAdminModule />
+      case 'equipo': return <EquipoModule />
       case 'content-creator': return <ContentCreatorModule />
       default: return <MarketplaceModule />
     }

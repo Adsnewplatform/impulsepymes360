@@ -63,6 +63,7 @@ export type ModuleId =
   | 'bag-investment'
   | 'dima'
   | 'dima-admin'
+  | 'equipo'
   | 'content-creator'
 
 export type UserRole = 'CLIENT' | 'AFFILIATE' | 'SOPER' | 'SUPPLIER' | 'COURIER' | 'PARTNER' | 'ADMIN' | 'SADMIN'

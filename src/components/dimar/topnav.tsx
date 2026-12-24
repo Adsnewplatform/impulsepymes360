@@ -27,7 +27,8 @@ import { LoginDialog, type LoginDialogTab } from './auth/login-dialog'
 import { NotificationBell } from './notification-bell'
 
 const ROLE_LABELS: Record<UserRole, string> = {
-  ADMIN: 'Administrador', AFFILIATE: 'Afiliado', CLIENT: 'Cliente',
+  ADMIN: 'Administrador', SADMIN: 'Superadmin', SOPER: 'Operador social',
+  AFFILIATE: 'Afiliado', CLIENT: 'Cliente',
   SUPPLIER: 'Proveedor', COURIER: 'Mensajero', PARTNER: 'Socio',
 }
 
@@ -300,6 +301,12 @@ export function TopNav() {
             {displayUser?.role === 'COURIER' && (
               <button onClick={() => setModule('courier-app')} className={cn('flex items-center gap-1.5 px-3 py-2 text-sm font-bold rounded-md transition-colors', activeModule === 'courier-app' ? 'text-primary bg-primary/10' : 'text-primary hover:bg-primary/5')}><Bike className="size-4" />Mi App Delta</button>
             )}
+            {displayUser?.role === 'SOPER' && (
+              <>
+                <button onClick={() => setModule('affiliate-backoffice')} className={cn('flex items-center gap-1.5 px-3 py-2 text-sm font-bold rounded-md transition-colors', activeModule === 'affiliate-backoffice' ? 'text-primary bg-primary/10' : 'text-primary hover:bg-primary/5')}><Network className="size-4" />Mi Backoffice</button>
+                <button onClick={() => setModule('equipo')} className={cn('flex items-center gap-1.5 px-3 py-2 text-sm font-bold rounded-md transition-colors', activeModule === 'equipo' ? 'text-primary bg-primary/10' : 'text-primary hover:bg-primary/5')}><Users className="size-4" />Mi Equipo</button>
+              </>
+            )}
             {(displayUser?.role === 'ADMIN' || displayUser?.role === 'SADMIN' || displayUser?.role === 'SUPPLIER') && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -351,6 +358,7 @@ export function TopNav() {
                     <DropdownMenuLabel className="text-primary font-bold">Panel de administración</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={() => setModule('dashboard')}><LayoutDashboard className="size-4 mr-2" /> Dashboard</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setModule('equipo')}><Users className="size-4 mr-2" /> Mi Proyecto (equipo)</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setEmprendimientoOpen(true)}><Plus className="size-4 mr-2" /> Nuevo Emprendimiento</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setModule('alertas')}><Bell className="size-4 mr-2" /> Alertas y Pedidos</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setModule('ofertas-admin')}><Tag className="size-4 mr-2" /> Ofertas (aprobar)</DropdownMenuItem>
@@ -440,6 +448,7 @@ export function TopNav() {
               {navItem('CRM Hub · Chat', 'chat', MessagesSquare)}
               {navItem('CRM Hub · Reservas', 'reservas', Hotel)}
               {navItem('CRM Hub · Aporte Bolsos', 'bag-investment', Wallet)}
+              {(displayUser?.role === 'ADMIN' || displayUser?.role === 'SADMIN' || displayUser?.role === 'SOPER') && navItem('Mi Equipo', 'equipo', Users)}
             </div>
           </div>
         )}
