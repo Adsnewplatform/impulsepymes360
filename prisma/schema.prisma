@@ -187,14 +187,37 @@ model Order {
   commission    Float       // comisión del marketplace
   total         Float
   status        String      @default("PENDING") // PENDING, CONFIRMED, SHIPPED, DELIVERED, CANCELLED
-  paymentStatus String      @default("UNPAID") // UNPAID, PAID, REFUNDED
-  paymentMethod String?
+  paymentStatus String      @default("UNPAID") // UNPAID, VALIDATING, PAID, REFUNDED
+  paymentMethod String?     // CARD, TRANSFER, PAYPHONE
   shippingAddress String?
   city          String?
   deliveryId    String?
   delivery      Delivery?
+  payment       Payment?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
+}
+
+// ---------- Pagos (transferencia validada por admin + PayPhone) ----------
+
+model Payment {
+  id          String    @id @default(cuid())
+  orderId     String    @unique
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method      String    @default("MANUAL") // MANUAL (transferencia/comprobante) | PAYPHONE
+  status      String    @default("PENDING") // PENDING (esperando validación) | APPROVED | REJECTED
+  amount      Float
+  currency    String    @default("USD")
+  reference   String?   // número de referencia bancaria o de la app
+  payerName   String?   // nombre del pagador (comprobante)
+  receiptUrl  String?   // comprobante servido desde /api/media/...
+  reviewedBy  String?   // admin que validó/rechazó
+  reviewedAt  DateTime?
+  reviewNote  String?
+  gatewayTxId String?   // clientTransactionId de PayPhone
+  gatewayData String?   // JSON crudo de la pasarela (debug)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }
 
 model OrderItem {

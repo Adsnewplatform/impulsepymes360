@@ -41,6 +41,7 @@ import { AffiliateBackofficeModule } from '@/components/dimar/modules/affiliate-
 import { PartnerBackofficeModule } from '@/components/dimar/modules/partner-backoffice'
 import { AlertasCenterModule } from '@/components/dimar/modules/alertas-center'
 import { FinanzasModule } from '@/components/dimar/modules/finanzas'
+import { PagosModule } from '@/components/dimar/modules/pagos'
 import { DirectorioModule } from '@/components/dimar/modules/directorio'
 import { OfertasModule } from '@/components/dimar/modules/ofertas'
 import { OfertasAdminModule } from '@/components/dimar/modules/ofertas-admin'
@@ -112,7 +113,7 @@ function HomeContent() {
           'grid', 'bag-plan', 'planes', 'fuerza-delta', 'dimarclub',
           'impulsepymes360', 'directorio', 'fuerza', 'automatizacion',
           'courier-app', 'pos-app', 'cooperativa', 'supplier-backoffice', 'affiliate-backoffice',
-          'partner-backoffice', 'alertas', 'finanzas', 'ofertas', 'ofertas-admin',
+          'partner-backoffice', 'alertas', 'finanzas', 'pagos', 'ofertas', 'ofertas-admin',
           'cpa-tasks', 'cpa-admin', 'album', 'album-admin', 'presentacion',
           'ferias', 'embudos', 'facturacion', 'ai-hub', 'formularios',
           'encuestas', 'resenas', 'citas', 'bandeja', 'cursos', 'chat',
@@ -129,6 +130,58 @@ function HomeContent() {
       }
     }
   }, [setModule])
+
+  // Retorno de PayPhone: ?pago=payphone&order=... → validar con la pasarela.
+  // La verdad se consulta a la API de PayPhone (nunca al cliente) y es
+  // idempotente, así que reintentos no cobran dos veces.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const pago = params.get('pago')
+    const order = params.get('order')
+    if (!pago || !order) return
+    const finish = async () => {
+      if (pago === 'payphone') {
+        try {
+          const res = await fetch('/api/payments/payphone/confirm', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderId: order }),
+          })
+          const d = await res.json()
+          if (res.ok && d.success) {
+            clearCart()
+            window.dispatchEvent(
+              new CustomEvent('dimar-toast', {
+                detail: { msg: `¡Pago con PayPhone confirmado! Pedido ${d.orderNumber || ''}`, type: 'success' },
+              })
+            )
+          } else {
+            window.dispatchEvent(
+              new CustomEvent('dimar-toast', {
+                detail: { msg: d.error || 'Tu pago con PayPhone aún no aparece aprobado. Si ya pagaste, lo revisamos.', type: 'warning' },
+              })
+            )
+          }
+        } catch {
+          window.dispatchEvent(
+            new CustomEvent('dimar-toast', {
+              detail: { msg: 'No se pudo validar el pago con PayPhone', type: 'error' },
+            })
+          )
+        }
+      } else if (pago === 'cancelado') {
+        window.dispatchEvent(
+          new CustomEvent('dimar-toast', {
+            detail: { msg: 'Pago cancelado. Tu pedido quedó pendiente — puedes pagarlo cuando quieras.', type: 'info' },
+          })
+        )
+      }
+      // Limpiar los params de pago conservando ?ref= (red de tarjetas Dima)
+      const refParam = params.get('ref')
+      window.history.replaceState({}, '', refParam ? `/?ref=${encodeURIComponent(refParam)}` : '/')
+    }
+    finish()
+  }, [])
 
   // Escuchar toasts
   useEffect(() => {
@@ -189,6 +242,7 @@ function HomeContent() {
       case 'partner-backoffice': return <PartnerBackofficeModule />
       case 'alertas': return <AlertasCenterModule />
       case 'finanzas': return <FinanzasModule />
+      case 'pagos': return <PagosModule />
       case 'directorio': return <DirectorioModule />
       case 'ofertas': return <OfertasModule />
       case 'ofertas-admin': return <OfertasAdminModule />

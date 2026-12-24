@@ -360,6 +360,7 @@ export function TopNav() {
                     <DropdownMenuItem onClick={() => setModule('reservas-admin')}><Hotel className="size-4 mr-2" /> Reservas (admin global)</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setModule('dima-admin')}><ShieldCheck className="size-4 mr-2" /> Dima (admin global)</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setModule('content-creator')}><PenTool className="size-4 mr-2" /> Creador de Contenido</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setModule('pagos')}><Wallet className="size-4 mr-2" /> Cobros y pagos</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setModule('finanzas')}><DollarSign className="size-4 mr-2" /> Finanzas</DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">Operación</DropdownMenuLabel>

@@ -39,6 +39,7 @@ export type ModuleId =
   | 'partner-backoffice'
   | 'alertas'
   | 'finanzas'
+  | 'pagos'
   | 'ofertas'
   | 'ofertas-admin'
   | 'cpa-tasks'
