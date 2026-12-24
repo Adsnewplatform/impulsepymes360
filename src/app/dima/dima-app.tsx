@@ -153,6 +153,8 @@ export default function DimaApp() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[] | null>(null)
   const [aiContext, setAiContext] = useState<AiContext | null>(null)
+  const [dimaAnswer, setDimaAnswer] = useState<string | null>(null)
+  const [answerType, setAnswerType] = useState<'BUSINESSES' | 'NO_BUSINESSES' | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [advancedOpen, setAdvancedOpen] = useState(false)
@@ -294,6 +296,8 @@ export default function DimaApp() {
     setLoading(true)
     setError(null)
     setResults(null)
+    setDimaAnswer(null)
+    setAnswerType(null)
     try {
       const res = await fetch('/api/dima/search', {
         method: 'POST',
@@ -308,6 +312,8 @@ export default function DimaApp() {
       if (!res.ok || !data.ok) throw new Error(data.error || 'Error')
       setResults(data.results || [])
       setAiContext(data.aiContext || null)
+      setDimaAnswer(data.answer || null)
+      setAnswerType(data.answerType || null)
     } catch (e: any) {
       setError(e.message || 'Error procesando búsqueda')
     } finally {
@@ -320,6 +326,8 @@ export default function DimaApp() {
     setLoading(true)
     setError(null)
     setResults(null)
+    setDimaAnswer(null)
+    setAnswerType(null)
     fetch('/api/dima/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -330,6 +338,8 @@ export default function DimaApp() {
         if (d.ok) {
           setResults(d.results || [])
           setAiContext(d.aiContext || null)
+          setDimaAnswer(d.answer || null)
+          setAnswerType(d.answerType || null)
         } else {
           setError(d.error || 'Error')
         }
@@ -437,6 +447,11 @@ export default function DimaApp() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Respuesta conversacional de Dima (siempre encauzada a los negocios de la red) */}
+      {dimaAnswer && !loading && (
+        <DimaAnswerBubble answer={dimaAnswer} answerType={answerType} onPromote={() => setRegisterOpen(true)} />
       )}
 
       <Results
@@ -736,6 +751,100 @@ function Hero(props: any) {
             ))}
           </div>
         )}
+      </div>
+    </section>
+  )
+}
+
+// ============ BURBUJA DE RESPUESTA DE DIMA ============
+// La respuesta conversacional del robot. Con negocios en la red: badge verde
+// "Negocios de nuestra red". Sin negocios: badge dorado "Aún no está en la
+// red" + CTA para registrar el negocio (crece la red con cada búsqueda).
+function DimaAnswerBubble({
+  answer,
+  answerType,
+  onPromote,
+}: {
+  answer: string
+  answerType: 'BUSINESSES' | 'NO_BUSINESSES' | null
+  onPromote: () => void
+}) {
+  const noBiz = answerType === 'NO_BUSINESSES'
+  return (
+    <section style={{ maxWidth: 720, margin: '0 auto', padding: '4px 16px 12px', animation: 'dima-fade 0.4s ease' }}>
+      <div
+        role="status"
+        aria-label="Respuesta de Dima"
+        style={{
+          background: `linear-gradient(135deg, ${C.card} 0%, ${C.card2} 100%)`,
+          border: `1px solid ${noBiz ? C.borderLight : C.emeraldDark}`,
+          borderRadius: 14,
+          padding: 14,
+          boxShadow: noBiz ? 'none' : `0 4px 20px ${C.emerald}1a`,
+        }}
+      >
+        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+          <div
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: '50%',
+              background: `${C.emerald}1f`,
+              border: `1px solid ${C.emerald}`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Bot size={20} color={C.emerald} />
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 800, fontSize: 14, fontFamily: "'Outfit', system-ui, sans-serif" }}>Dima</span>
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  letterSpacing: 0.3,
+                  color: noBiz ? C.gold : C.emerald,
+                  background: noBiz ? `${C.gold}1a` : `${C.emerald}1a`,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                {noBiz ? <><Search size={10} /> Aún no está en la red</> : <><Sparkles size={10} /> Negocios de nuestra red</>}
+              </span>
+            </div>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: C.text }}>{answer}</p>
+            {noBiz && (
+              <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  onClick={onPromote}
+                  style={{
+                    background: C.emerald,
+                    color: '#0B1120',
+                    border: 'none',
+                    padding: '9px 14px',
+                    borderRadius: 10,
+                    fontWeight: 700,
+                    fontSize: 13,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    boxShadow: `0 4px 14px ${C.emerald}33`,
+                  }}
+                >
+                  <Store size={14} /> Quiero registrar mi negocio
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   )

@@ -1,6 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 
+// Reglas de oro de Dima (decisión de la fundadora): la IA existe para UBICAR y
+// RECOMENDAR los negocios de los clientes/proveedores de Dimarclub. Nada más.
+// Nunca inventa negocios: solo puede recomendar lo que sale de la base de datos.
+const DIMA_ANSWER_SYSTEM =
+  'Eres Dima, el robot localizador de negocios de Dimarclub (Ecuador). ' +
+  'Tu ÚNICA misión: ubicar y recomendar los negocios de los clientes/proveedores de Dimarclub para que la gente los encuentre y compre en ellos. ' +
+  'Reglas inquebrantables: ' +
+  '1) Solo recomiendas negocios y productos del listado que te entregan. NUNCA inventas ni sugieres negocios que no estén en ese listado. ' +
+  '2) Si la pregunta no trata de encontrar negocios o productos, respondes en una frase que eres el localizador de negocios de Dimarclub y que puedes ayudarle a encontrar dónde comprar lo que necesita; si el listado trae negocios, devuelves la conversación a ellos. ' +
+  '3) Mencionas los negocios por su nombre y cierras siempre con una llamada a la acción: visitar la tienda del proveedor en Dimarclub, escribirle por WhatsApp o llamar. ' +
+  'Estilo: español ecuatoriano, cálido, claro y breve (2 a 4 frases), sin listas, sin markdown, sin emojis, sin comillas al inicio ni al final. ' +
+  'Responde SOLO con el texto de tu respuesta.'
+
 // POST /api/dima/search — búsqueda pública con IA (no requiere auth)
 // Body: { query, city?, sector?, lat?, lng?, limit? }
 export async function POST(req: NextRequest) {
@@ -407,8 +420,71 @@ export async function POST(req: NextRequest) {
     results.sort((a, b) => b.score - a.score || b.rating - a.rating)
     const finalResults = results.slice(0, max)
 
+    // ---- 7. Respuesta conversacional de Dima ----
+    // Con negocios en la red: la IA redacta una recomendación SOLO con datos
+    // reales del listado (regla anti-invención). Sin negocios: respuesta
+    // honesta por plantilla (sin IA, cero riesgo de inventar) + invitación a
+    // registrar el negocio, que alimenta el crecimiento de la red.
+    const businessResults = finalResults.filter((r) => r.type === 'SUPPLIER' || r.type === 'PRODUCT')
+    const articleResults = finalResults.filter((r) => r.type === 'ARTICLE')
+    let answer = ''
+    let answerType: 'BUSINESSES' | 'NO_BUSINESSES' | null = null
+
+    if (businessResults.length > 0) {
+      answerType = 'BUSINESSES'
+      const lines: string[] = []
+      for (const r of businessResults.slice(0, 8)) {
+        if (r.type === 'SUPPLIER') {
+          const parts = [
+            r.name,
+            (r.description || '').slice(0, 60) || null,
+            [r.sector, r.city].filter(Boolean).join(', ') || null,
+            (r.address || '').slice(0, 60) || null,
+            r.isPremium ? 'destacado Premium' : null,
+          ].filter(Boolean)
+          lines.push(`- ${parts.join(' | ')} | tienda: ${r.storeUrl || 'no disponible'}`)
+        } else {
+          const prov = (r.description || '').slice(0, 60) || 'proveedor Dimarclub'
+          lines.push(`- Producto: ${r.name} | ${prov} | tienda: ${r.storeUrl || 'no disponible'}`)
+        }
+      }
+      const tipLines = articleResults.slice(0, 2).map((a) => `- ${a.name}`)
+      const promptList =
+        `Pregunta del usuario: "${q}"\n\n` +
+        `Negocios/productos encontrados en Dimarclub:\n${lines.join('\n')}` +
+        (tipLines.length ? `\n\nTips de la comunidad (opcional mencionar):\n${tipLines.join('\n')}` : '')
+      try {
+        const ZAI = (await import('z-ai-web-dev-sdk')).default
+        const zai = await ZAI.create()
+        const completion = await zai.chat.completions.create({
+          messages: [
+            { role: 'assistant', content: DIMA_ANSWER_SYSTEM },
+            { role: 'user', content: promptList },
+          ],
+          thinking: { type: 'disabled' },
+        })
+        const raw = (completion.choices?.[0]?.message?.content || '').trim()
+        answer = raw.replace(/^["“”']+|["“”']+$/g, '')
+        if (!answer) throw new Error('respuesta vacía')
+      } catch {
+        // Fallback sin IA: nunca falla la búsqueda por la respuesta conversacional.
+        answer =
+          `¡Busca y encontrarás! Para "${q}" te encontré ${businessResults.length === 1 ? 'este negocio' : `${businessResults.length} negocios`} en Dimarclub. ` +
+          `Mira las opciones de abajo, visita su tienda o escríbele por WhatsApp — están listos para atenderte.`
+      }
+    } else {
+      answerType = 'NO_BUSINESSES'
+      const tips = articleResults.slice(0, 3)
+      answer =
+        `Todavía no tengo ese tipo de negocio en la red de Dimarclub, pero no me rindo contigo: apenas un negocio así se registre, aparecerá aquí. ` +
+        (tips.length ? `Mientras tanto, estos tips pueden ayudarte: ${tips.map((t) => `“${t.name}”`).join(', ')}. ` : '') +
+        `¿Conoces un negocio de esto? Invítalo a registrarse en Dimarclub — busca y encontrarás.`
+    }
+
     return NextResponse.json({
       ok: true,
+      answer,
+      answerType,
       results: finalResults.map((r) => ({
         type: r.type,
         id: r.id,
