@@ -39,32 +39,37 @@ export async function finalizeOrderPayment(
         (e) => console.error('[order-completion] commissions error (non-blocking):', e)
       )
 
-      // d. Delivery para logística (idempotente, no bloqueante)
-      try {
-        const firstItem = await tx.orderItem.findFirst({
-          where: { orderId },
-          include: { product: { include: { supplier: true } } },
-        })
-        const pickupAddress = firstItem?.product?.supplier
-          ? `${firstItem.product.supplier.companyName} — ${
-              firstItem.product.supplier.address || firstItem.product.supplier.city || 'Por coordinar'
-            }`
-          : 'Por coordinar'
-
-        const existingDelivery = await tx.delivery.findUnique({ where: { orderId } })
-        if (!existingDelivery) {
-          await tx.delivery.create({
-            data: {
-              orderId,
-              status: 'PENDING',
-              pickupAddress,
-              deliveryAddress: order.shippingAddress || 'Por coordinar',
-              amountToCollect: 0,
-            },
+      // d. Delivery para logística (idempotente, no bloqueante).
+      //    Las ventas de mostrador del POS (shippingAddress con prefijo "POS")
+      //    no necesitan envío → no se crea delivery.
+      const isPosSale = !!order.shippingAddress && order.shippingAddress.startsWith('POS')
+      if (!isPosSale) {
+        try {
+          const firstItem = await tx.orderItem.findFirst({
+            where: { orderId },
+            include: { product: { include: { supplier: true } } },
           })
+          const pickupAddress = firstItem?.product?.supplier
+            ? `${firstItem.product.supplier.companyName} — ${
+                firstItem.product.supplier.address || firstItem.product.supplier.city || 'Por coordinar'
+              }`
+            : 'Por coordinar'
+
+          const existingDelivery = await tx.delivery.findUnique({ where: { orderId } })
+          if (!existingDelivery) {
+            await tx.delivery.create({
+              data: {
+                orderId,
+                status: 'PENDING',
+                pickupAddress,
+                deliveryAddress: order.shippingAddress || 'Por coordinar',
+                amountToCollect: 0,
+              },
+            })
+          }
+        } catch (deliveryErr) {
+          console.error('[order-completion] delivery error (non-blocking):', deliveryErr)
         }
-      } catch (deliveryErr) {
-        console.error('[order-completion] delivery error (non-blocking):', deliveryErr)
       }
     })
   } catch (txErr) {

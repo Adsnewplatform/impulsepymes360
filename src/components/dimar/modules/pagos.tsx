@@ -12,6 +12,8 @@ import {
   Landmark,
   Save,
   ImageIcon,
+  TrendingUp,
+  Link2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -119,6 +121,10 @@ export function PagosModule() {
 
   const pending = payments.filter((p) => p.status === 'PENDING')
   const history = payments.filter((p) => p.status !== 'PENDING')
+  const approved = payments.filter((p) => p.status === 'APPROVED')
+  const totalApproved = approved.reduce((s, p) => s + p.amount, 0)
+  const approvedPayPhone = approved.filter((p) => p.method === 'PAYPHONE').reduce((s, p) => s + p.amount, 0)
+  const approvedManual = approved.filter((p) => p.method !== 'PAYPHONE').reduce((s, p) => s + p.amount, 0)
 
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-6 space-y-6">
@@ -135,6 +141,38 @@ export function PagosModule() {
         <Button variant="outline" size="sm" onClick={load} disabled={loading}>
           {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Actualizar
         </Button>
+      </div>
+
+      {/* Resumen de recaudación */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-xl border p-4 bg-card">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <TrendingUp className="size-3.5 text-emerald-600 dark:text-emerald-400" /> Recaudado aprobado
+          </div>
+          <p className="text-xl font-bold mt-1 tabular-nums">${totalApproved.toFixed(2)}</p>
+          <p className="text-[10px] text-muted-foreground">últimos 100 cobros</p>
+        </div>
+        <div className="rounded-xl border p-4 bg-card">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Smartphone className="size-3.5 text-emerald-600 dark:text-emerald-400" /> Por PayPhone
+          </div>
+          <p className="text-xl font-bold mt-1 tabular-nums">${approvedPayPhone.toFixed(2)}</p>
+          <p className="text-[10px] text-muted-foreground">cobro automático</p>
+        </div>
+        <div className="rounded-xl border p-4 bg-card">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Landmark className="size-3.5 text-primary" /> Por transferencia
+          </div>
+          <p className="text-xl font-bold mt-1 tabular-nums">${approvedManual.toFixed(2)}</p>
+          <p className="text-[10px] text-muted-foreground">validado por ti</p>
+        </div>
+        <div className="rounded-xl border p-4 bg-card">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Clock className="size-3.5 text-amber-500" /> Por validar
+          </div>
+          <p className="text-xl font-bold mt-1 tabular-nums">{pending.length}</p>
+          <p className="text-[10px] text-muted-foreground">comprobantes / cobros pendientes</p>
+        </div>
       </div>
 
       {/* Estado PayPhone */}
@@ -156,6 +194,11 @@ export function PagosModule() {
               <code className="text-[11px] bg-muted px-1 rounded">PAYPHONE_TOKEN</code> y{' '}
               <code className="text-[11px] bg-muted px-1 rounded">PAYPHONE_PHONE</code> del panel de negocio de
               PayPhone. Mientras tanto, el cobro por transferencia con comprobante está funcionando.
+              Opcional: en el panel PayPhone configura la URL de notificación{' '}
+              <code className="text-[11px] bg-muted px-1 rounded inline-flex items-center gap-1">
+                <Link2 className="size-3" /> https://dimarclub.com/api/payments/payphone/webhook
+              </code>{' '}
+              como respaldo automático.
             </p>
           )}
         </div>

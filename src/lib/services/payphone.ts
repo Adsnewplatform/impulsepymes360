@@ -8,6 +8,7 @@
 //
 // Flujo: prepare → redirigir al payUrl → PayPhone devuelve a responseUrl
 // (/?pago=payphone&order=...) → confirmamos consultando la transacción.
+// Respaldo: webhook /api/payments/payphone/webhook (configurable en el panel).
 //
 // Mientras no haya credenciales, payphoneConfigured() = false y el sitio usa
 // el modo cobro por transferencia con comprobante (validado desde Admin → Cobros).
@@ -16,6 +17,8 @@ const HOSTS = {
   live: 'https://pay.payphonetodoesposible.com',
   stg: 'https://stg.payphonetodoesposible.com',
 }
+
+const TIMEOUT_MS = 15000
 
 export function payphoneConfigured(): boolean {
   return !!(process.env.PAYPHONE_TOKEN && process.env.PAYPHONE_PHONE)
@@ -64,6 +67,7 @@ export async function preparePayPhonePayment(params: {
     method: 'POST',
     headers: authHeaders(),
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   })
 
   const raw = await res.text()
@@ -91,30 +95,50 @@ export async function preparePayPhonePayment(params: {
   return { payUrl, clientTransactionId }
 }
 
+/** Extrae el estado de transacción de una respuesta (objeto, array o envuelta en data). */
+function extractTransaction(json: any): { status: string; data: any } {
+  const data = Array.isArray(json?.data) ? json.data[0] : Array.isArray(json) ? json[0] : json?.data || json
+  const status = String(data?.transactionStatus || data?.status || 'UNKNOWN')
+  return { status, data }
+}
+
 /**
- * Consulta el estado real de una transacción PayPhone.
+ * Consulta el estado real de una transacción PayPhone por clientTransactionId.
  * Devuelve approved=true cuando el estado es "Approved".
+ * La API v2 de PayPhone tiene variantes según el canal (singular/plural/filtro),
+ * así que probamos las rutas conocidas antes de fallar.
  */
 export async function getPayPhoneTransaction(
   clientTransactionId: string
 ): Promise<{ approved: boolean; status: string; raw: unknown }> {
-  const res = await fetch(
-    `${host()}/api/v2/transactions/${encodeURIComponent(clientTransactionId)}`,
-    { headers: authHeaders() }
-  )
-  const raw = await res.text()
-  let json: any = null
-  try {
-    json = JSON.parse(raw)
-  } catch {}
+  const id = encodeURIComponent(clientTransactionId)
+  const urls = [
+    `${host()}/api/v2/transactions/${id}`,
+    `${host()}/api/v2/transaction/${id}`,
+    `${host()}/api/v2/transactions?clientTransactionId=${id}`,
+  ]
 
-  if (!res.ok) {
-    throw new Error(
-      `PayPhone no devolvió la transacción (${res.status}): ${raw?.slice(0, 300) || 'sin detalle'}`
-    )
+  let lastDetail = 'sin detalle'
+  for (const url of urls) {
+    let res: Response
+    try {
+      res = await fetch(url, { headers: authHeaders(), signal: AbortSignal.timeout(TIMEOUT_MS) })
+    } catch (err: any) {
+      lastDetail = err?.message || 'error de red'
+      continue
+    }
+    const raw = await res.text()
+    lastDetail = raw?.slice(0, 300) || 'sin detalle'
+
+    let json: any = null
+    try {
+      json = JSON.parse(raw)
+    } catch {}
+
+    if (!res.ok) continue // probamos la siguiente ruta conocida
+    const { status, data } = extractTransaction(json)
+    return { approved: status.toLowerCase() === 'approved', status, raw: data ?? json ?? raw }
   }
 
-  const status: string = String(json?.transactionStatus || json?.status || json?.data?.transactionStatus || 'UNKNOWN')
-  const approved = status.toLowerCase() === 'approved'
-  return { approved, status, raw: json ?? raw }
+  throw new Error(`PayPhone no devolvió la transacción (${clientTransactionId}): ${lastDetail}`)
 }

@@ -12,7 +12,7 @@
  *  2. Catálogo del almacén a un toque
  *  3. El cliente llega con su identificación Dimarclub → se identifica con su
  *     código de afiliado o teléfono (las comisiones van a su red N1/N2/N3)
- *  4. Cobro (efectivo/tarjeta/transferencia/QR) + recibo con nº de pedido
+ *  4. Cobro (efectivo/tarjeta/transferencia/QR/PayPhone link-QR) + recibo con nº de pedido
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import QRCode from 'react-qr-code'
 import { useAppStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import {
@@ -54,6 +55,7 @@ const PAY_METHODS = [
   { id: 'TARJETA', label: 'Tarjeta', icon: CreditCard },
   { id: 'TRANSFERENCIA', label: 'Transferencia', icon: ArrowLeftRight },
   { id: 'QR', label: 'QR', icon: QrCode },
+  { id: 'PAYPHONE', label: 'PayPhone', icon: Smartphone },
 ] as const
 
 type PayMethod = (typeof PAY_METHODS)[number]['id']
@@ -436,6 +438,11 @@ function PosMain({ boot, onRefresh, onToast, install }: {
   const [submitting, setSubmitting] = useState(false)
   const [receipt, setReceipt] = useState<ReceiptOrder | null>(null)
 
+  // Cobro PayPhone (link/QR): configuración pública + estado del cobro en curso
+  const [payphoneEnabled, setPayphoneEnabled] = useState<boolean | null>(null)
+  const [payLink, setPayLink] = useState<{ payUrl: string; orderId: string; orderNumber: string; total: number } | null>(null)
+  const [verifying, setVerifying] = useState(false)
+
   // Cliente
   const [clientMode, setClientMode] = useState<'none' | 'member' | 'walkin'>('none')
   const [codeInput, setCodeInput] = useState('')
@@ -485,6 +492,18 @@ function PosMain({ boot, onRefresh, onToast, install }: {
       .filter((l) => l.qty > 0))
   }
 
+  // Configuración pública de cobros (¿PayPhone activado con credenciales?)
+  useEffect(() => {
+    fetch('/api/payments/config')
+      .then((r) => r.json())
+      .then((d) => {
+        const enabled = !!d?.payphoneEnabled
+        setPayphoneEnabled(enabled)
+        if (!enabled) setPay((p) => (p === 'PAYPHONE' ? 'EFECTIVO' : p))
+      })
+      .catch(() => setPayphoneEnabled(false))
+  }, [])
+
   const subtotal = useMemo(() => +cart.reduce((s, l) => s + l.price * l.qty, 0).toFixed(2), [cart])
   const itemsCount = useMemo(() => cart.reduce((s, l) => s + l.qty, 0), [cart])
 
@@ -526,6 +545,8 @@ function PosMain({ boot, onRefresh, onToast, install }: {
     if (clientMode === 'walkin' && !walkinName.trim()) {
       onToast('Escribe el nombre del cliente ocasional', 'warning'); return
     }
+    // Cobro PayPhone: genera link/QR y espera el pago del cliente
+    if (pay === 'PAYPHONE') return startPayPhoneSale()
     setSubmitting(true)
     try {
       const res = await fetch('/api/pos/sell', {
@@ -550,6 +571,77 @@ function PosMain({ boot, onRefresh, onToast, install }: {
       onToast('No se pudo registrar la venta', 'error')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const startPayPhoneSale = async () => {
+    if (!payphoneEnabled) {
+      onToast('PayPhone aún no está activado. Cobra con efectivo o transferencia.', 'warning')
+      return
+    }
+    setSubmitting(true)
+    try {
+      const res = await fetch('/api/pos/payment-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: cart.map((l) => ({ productId: l.id, quantity: l.qty, price: l.price })),
+          affiliateCode: clientMode === 'member' ? member?.affiliateCode || undefined : undefined,
+          customerName: clientMode === 'walkin' ? walkinName.trim() : undefined,
+          customerPhone: clientMode === 'walkin' ? walkinPhone.trim() || undefined : undefined,
+        }),
+      })
+      const d = await res.json()
+      if (!res.ok) { onToast(d.error || 'No se pudo generar el cobro con PayPhone', 'error'); return }
+      setPayLink({ payUrl: d.payUrl, orderId: d.orderId, orderNumber: d.orderNumber, total: d.total })
+      onToast(`Cobro ${d.orderNumber} generado — que el cliente escanee el QR`, 'success')
+    } catch {
+      onToast('No se pudo generar el cobro con PayPhone', 'error')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const verifyPayPhone = async () => {
+    if (!payLink) return
+    setVerifying(true)
+    try {
+      const res = await fetch('/api/payments/payphone/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: payLink.orderId }),
+      })
+      const d = await res.json()
+      if (res.ok && d.success) {
+        const paidReceipt: ReceiptOrder = {
+          orderNumber: payLink.orderNumber,
+          total: payLink.total,
+          paymentMethod: 'PAYPHONE',
+          items: cart.map((l) => ({ name: l.name, quantity: l.qty, price: l.price })),
+        }
+        setReceipt(paidReceipt)
+        setPayLink(null)
+        setCart([])
+        clearClient()
+        await onRefresh()
+        onToast(`Pago confirmado — venta ${payLink.orderNumber} completada`, 'success')
+      } else {
+        onToast(d.error || 'El pago aún no aparece aprobado en PayPhone. Espera unos segundos y vuelve a verificar.', 'warning')
+      }
+    } catch {
+      onToast('No se pudo verificar el pago', 'error')
+    } finally {
+      setVerifying(false)
+    }
+  }
+
+  const copyPayLink = async () => {
+    if (!payLink) return
+    try {
+      await navigator.clipboard.writeText(payLink.payUrl)
+      onToast('Enlace copiado — pégalo en el chat del cliente', 'success')
+    } catch {
+      onToast('No se pudo copiar el enlace', 'warning')
     }
   }
 
@@ -854,27 +946,35 @@ function PosMain({ boot, onRefresh, onToast, install }: {
               <span className="font-semibold">{fmt(subtotal)}</span>
             </div>
 
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-5 gap-1.5">
               {PAY_METHODS.map((m) => {
                 const Icon = m.icon
                 const active = pay === m.id
+                const disabled = m.id === 'PAYPHONE' && payphoneEnabled === false
                 return (
                   <button
                     key={m.id}
-                    onClick={() => setPay(m.id)}
+                    onClick={() => { if (!disabled) setPay(m.id) }}
                     className="rounded-lg py-2 flex flex-col items-center gap-1 transition-colors"
                     style={{
                       background: active ? C.emerald : C.card2,
                       color: active ? '#04211B' : C.textDim,
                       border: `1px solid ${active ? C.emerald : C.border}`,
+                      opacity: disabled ? 0.55 : 1,
                     }}
+                    aria-label={disabled ? `${m.label} — requiere activar PayPhone` : `Pagar con ${m.label}`}
                   >
                     <Icon className="size-4" />
-                    <span className="text-[9px] font-bold leading-none">{m.label}</span>
+                    <span className="text-[9px] font-bold leading-none">{m.label}{disabled && ' *'}</span>
                   </button>
                 )
               })}
             </div>
+            {payphoneEnabled === false && pay === 'PAYPHONE' && (
+              <p className="text-[10px] text-center" style={{ color: C.amber }}>
+                * PayPhone se activa con las credenciales del panel de negocio (Admin → Cobros).
+              </p>
+            )}
 
             <div className="flex items-center justify-between px-1">
               <span className="text-sm font-medium" style={{ color: C.textDim }}>Total a cobrar</span>
@@ -931,6 +1031,61 @@ function PosMain({ boot, onRefresh, onToast, install }: {
               </p>
               <Button onClick={() => setReceipt(null)} className="h-12 text-base font-bold" style={{ background: C.emerald, color: '#04211B' }}>
                 Nueva venta
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Cobro PayPhone en curso (link/QR) */}
+      <Dialog open={!!payLink} onOpenChange={(o) => { if (!o) setPayLink(null) }}>
+        <DialogContent className="max-w-sm" style={{ background: C.card, borderColor: C.border, color: C.text }}>
+          <DialogHeader>
+            <div className="mx-auto size-14 rounded-full flex items-center justify-center mb-1" style={{ background: C.emerald + '22' }}>
+              <Smartphone className="size-7" style={{ color: C.emerald }} />
+            </div>
+            <DialogTitle className="text-center text-lg">Cobra con PayPhone</DialogTitle>
+            <DialogDescription className="text-center" style={{ color: C.textDim }}>
+              {payLink?.orderNumber} · {fmt(payLink?.total)} — el cliente escanea el QR
+            </DialogDescription>
+          </DialogHeader>
+
+          {payLink && (
+            <div className="flex flex-col gap-3 items-center">
+              <div className="rounded-xl bg-white p-3">
+                <QRCode value={payLink.payUrl} size={150} />
+              </div>
+              <p className="text-[10px] text-center break-all" style={{ color: C.muted }}>
+                {payLink.payUrl}
+              </p>
+              <div className="grid grid-cols-2 gap-2 w-full">
+                <Button variant="outline" className="h-11" style={{ borderColor: C.borderLight, color: C.text }} onClick={copyPayLink}>
+                  Copiar enlace
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-11"
+                  style={{ borderColor: C.borderLight, color: C.text }}
+                  onClick={() => window.open(payLink.payUrl, '_blank', 'noopener,noreferrer')}
+                >
+                  Abrir página
+                </Button>
+              </div>
+              <Button
+                onClick={verifyPayPhone}
+                disabled={verifying}
+                className="h-12 w-full text-base font-bold"
+                style={{ background: C.emerald, color: '#04211B' }}
+              >
+                {verifying ? <Loader2 className="size-5 animate-spin mr-2" /> : <CheckCircle2 className="size-5 mr-2" />}
+                {verifying ? 'Verificando…' : '¿Ya pagó? Verificar'}
+              </Button>
+              <p className="text-[10px] text-center leading-snug" style={{ color: C.muted }}>
+                Al confirmarse el pago, el stock se descuenta y las comisiones se generan automáticamente.
+                Si el cliente cancela, la venta queda cancelada sin afectar stock.
+              </p>
+              <Button variant="ghost" size="sm" onClick={() => setPayLink(null)} style={{ color: C.textDim }}>
+                Cerrar (la venta queda pendiente)
               </Button>
             </div>
           )}
