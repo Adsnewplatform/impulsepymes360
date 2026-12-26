@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Card,
   CardContent,
@@ -60,6 +60,7 @@ import {
   FileText, Sparkles, BarChart3, ArrowRight, Copy,
   Loader2, CheckCircle2, TrendingUp, BookOpen, PenTool,
   Eye as EyeIcon, ClipboardList, FileStack,
+  XCircle, Clock3, Ban, ListChecks,
 } from 'lucide-react'
 import { useAppStore } from '@/lib/store'
 
@@ -99,6 +100,14 @@ interface GeneratedContent {
   excerpt: string
   ctaText: string
   ctaUrl: string
+}
+
+interface BatchItem {
+  title: string
+  state: 'pending' | 'generating' | 'creating' | 'done' | 'error'
+  resultTitle?: string
+  slug?: string
+  error?: string
 }
 
 /* ----------------------------- Constantes ----------------------------- */
@@ -193,7 +202,7 @@ export function ContentCreatorModule() {
           </TabsContent>
 
           <TabsContent value="generate" className="space-y-4">
-            <GenerateTab toast={toast} onUseContent={(gen) => {
+            <GenerateTab toast={toast} onGoToArticles={() => setTab('articles')} onUseContent={(gen) => {
               setTab('articles')
               // Activar el dialog con los datos generados prellenados
               window.dispatchEvent(new CustomEvent('content-creator-prefill', { detail: gen }))
@@ -824,9 +833,11 @@ function EditorDialog({
 function GenerateTab({
   toast,
   onUseContent,
+  onGoToArticles,
 }: {
   toast: (msg: string, type?: 'success' | 'error' | 'info' | 'warning') => void
   onUseContent: (gen: GeneratedContent) => void
+  onGoToArticles?: () => void
 }) {
   const [type, setType] = useState<GenType>('article')
   const [topic, setTopic] = useState('')
@@ -847,6 +858,105 @@ function GenerateTab({
   }, [generated])
 
   const canGenerate = topic.trim().length >= 3
+
+  /* ---- Modo lote: pegas N títulos, Dima genera y crea cada artículo ---- */
+  const [genMode, setGenMode] = useState<'single' | 'batch'>('single')
+  const [batchInput, setBatchInput] = useState('')
+  const [saveAs, setSaveAs] = useState<'PUBLISHED' | 'DRAFT'>('PUBLISHED')
+  const [batchItems, setBatchItems] = useState<BatchItem[]>([])
+  const [batchRunning, setBatchRunning] = useState(false)
+  const stopRef = useRef(false)
+
+  const batchTitles = useMemo(() => {
+    const seen = new Set<string>()
+    return batchInput
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.length >= 3)
+      .filter((l) => {
+        const k = l.toLowerCase()
+        if (seen.has(k)) return false
+        seen.add(k)
+        return true
+      })
+      .slice(0, 50)
+  }, [batchInput])
+
+  const batchDoneCount = batchItems.filter((i) => i.state === 'done').length
+  const batchErrorCount = batchItems.filter((i) => i.state === 'error').length
+  const batchProcessed = batchDoneCount + batchErrorCount
+  const batchPct = batchItems.length ? Math.round((batchProcessed / batchItems.length) * 100) : 0
+
+  const runBatch = async () => {
+    if (batchTitles.length === 0 || batchRunning) return
+    stopRef.current = false
+    setBatchItems(batchTitles.map((t) => ({ title: t, state: 'pending' as const })))
+    setBatchRunning(true)
+    let ok = 0
+    let fail = 0
+    for (let i = 0; i < batchTitles.length; i += 1) {
+      if (stopRef.current) break
+      setBatchItems((prev) => prev.map((it, idx) => (idx === i ? { ...it, state: 'generating' } : it)))
+      try {
+        // 1) Generar contenido con IA para este título
+        const res = await fetch('/api/admin/content/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type,
+            topic: batchTitles[i],
+            category: category || undefined,
+            tone,
+            ctaText: ctaSuggestion || undefined,
+          }),
+        })
+        const data = await res.json()
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Error generando contenido')
+        const gen = data.generated as GeneratedContent
+        // Si la IA falló, el backend devuelve una plantilla de ejemplo: la detectamos y omitimos
+        if (
+          !gen?.content ||
+          gen.content.trim().length < 40 ||
+          gen.content.includes('Contenido de ejemplo sobre')
+        ) {
+          throw new Error('La IA no produjo contenido real; se omitió')
+        }
+        setBatchItems((prev) =>
+          prev.map((it, idx) => (idx === i ? { ...it, state: 'creating', resultTitle: gen.title } : it))
+        )
+        // 2) Crear el artículo automáticamente (sin pasar por el editor)
+        const res2 = await fetch('/api/admin/content', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: gen.title,
+            content: gen.content,
+            excerpt: gen.excerpt || undefined,
+            category: category || undefined,
+            ctaText: gen.ctaText || undefined,
+            ctaUrl: gen.ctaUrl || undefined,
+            status: saveAs,
+          }),
+        })
+        const data2 = await res2.json()
+        if (!res2.ok || !data2.ok) throw new Error(data2.error || 'Error creando el artículo')
+        setBatchItems((prev) =>
+          prev.map((it, idx) => (idx === i ? { ...it, state: 'done', slug: data2.article?.slug } : it))
+        )
+        ok += 1
+      } catch (e: any) {
+        setBatchItems((prev) =>
+          prev.map((it, idx) => (idx === i ? { ...it, state: 'error', error: e?.message || 'Error' } : it))
+        )
+        fail += 1
+      }
+    }
+    setBatchRunning(false)
+    toast(
+      `Lote terminado: ${ok} artículos creados${fail ? ` · ${fail} fallidos` : ''}`,
+      fail ? 'warning' : 'success'
+    )
+  }
 
   const handleGenerate = async () => {
     if (!canGenerate) {
@@ -944,16 +1054,73 @@ function GenerateTab({
             </div>
           </div>
 
-          {/* Tema */}
+          {/* Modo de trabajo */}
           <div className="space-y-2">
-            <Label htmlFor="gen-topic">Tema / Topic *</Label>
-            <Input
-              id="gen-topic"
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              placeholder="Ej: Cómo controlar el estrés"
-            />
+            <Label>Modo de trabajo</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setGenMode('single')}
+                className={`flex flex-col items-start gap-0.5 rounded-lg border p-3 text-left transition ${
+                  genMode === 'single'
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-700'
+                    : 'border-border hover:border-emerald-300 hover:bg-muted/40'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-sm font-semibold">
+                  <PenTool className="size-4 text-emerald-600" />
+                  Uno por uno
+                </div>
+                <span className="text-xs text-muted-foreground">Generas, revisas y editas antes de guardar</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setGenMode('batch')}
+                className={`flex flex-col items-start gap-0.5 rounded-lg border p-3 text-left transition ${
+                  genMode === 'batch'
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-700'
+                    : 'border-border hover:border-emerald-300 hover:bg-muted/40'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-sm font-semibold">
+                  <ListChecks className="size-4 text-emerald-600" />
+                  Lote (varios títulos)
+                </div>
+                <span className="text-xs text-muted-foreground">Pegas una lista y Dima crea todo automáticamente</span>
+              </button>
+            </div>
           </div>
+
+          {/* Tema */}
+          {genMode === 'single' ? (
+            <div className="space-y-2">
+              <Label htmlFor="gen-topic">Tema / Topic *</Label>
+              <Input
+                id="gen-topic"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="Ej: Cómo controlar el estrés"
+              />
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="gen-batch">Títulos (uno por línea) *</Label>
+                <span className="text-xs text-muted-foreground">{batchTitles.length} / 50</span>
+              </div>
+              <Textarea
+                id="gen-batch"
+                rows={8}
+                value={batchInput}
+                onChange={(e) => setBatchInput(e.target.value)}
+                placeholder={'A qué temperatura se seca el cacao\nCómo elegir una buena secadora de cacao\nBeneficios del secado lento del cacao'}
+                className="text-sm"
+              />
+              <p className="text-xs text-muted-foreground">
+                Dima genera un artículo por título y lo crea automáticamente. Líneas vacías y duplicados se ignoran (máx. 50 por lote).
+              </p>
+            </div>
+          )}
 
           {/* Categoría + Tono */}
           <div className="grid sm:grid-cols-2 gap-4">
@@ -1003,23 +1170,59 @@ function GenerateTab({
             </p>
           </div>
 
-          <Button
-            onClick={handleGenerate}
-            disabled={!canGenerate || loading}
-            className="w-full bg-emerald-600 hover:bg-emerald-700"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="animate-spin" />
-                Generando…
-              </>
-            ) : (
-              <>
-                <Sparkles />
-                Generar con IA
-              </>
-            )}
-          </Button>
+          {/* Guardado automático (solo lote) */}
+          {genMode === 'batch' && (
+            <div className="space-y-2">
+              <Label>Al terminar cada artículo, guardarlo como</Label>
+              <Select value={saveAs} onValueChange={(v) => setSaveAs(v as 'PUBLISHED' | 'DRAFT')}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PUBLISHED">Publicado — va directo al blog y a las búsquedas de Dima</SelectItem>
+                  <SelectItem value="DRAFT">Borrador — los revisas antes de publicar</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {genMode === 'batch' ? (
+            <Button
+              onClick={runBatch}
+              disabled={batchTitles.length === 0 || batchRunning}
+              className="w-full bg-emerald-600 hover:bg-emerald-700"
+            >
+              {batchRunning ? (
+                <>
+                  <Loader2 className="animate-spin" />
+                  Generando lote… ({batchProcessed}/{batchTitles.length})
+                </>
+              ) : (
+                <>
+                  <ListChecks />
+                  Generar lote ({batchTitles.length})
+                </>
+              )}
+            </Button>
+          ) : (
+            <Button
+              onClick={handleGenerate}
+              disabled={!canGenerate || loading}
+              className="w-full bg-emerald-600 hover:bg-emerald-700"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="animate-spin" />
+                  Generando…
+                </>
+              ) : (
+                <>
+                  <Sparkles />
+                  Generar con IA
+                </>
+              )}
+            </Button>
+          )}
         </CardContent>
       </Card>
 
@@ -1031,11 +1234,105 @@ function GenerateTab({
             Resultado
           </CardTitle>
           <CardDescription>
-            Edita el contenido si quieres y luego úsalo en un nuevo artículo.
+            {genMode === 'batch'
+              ? 'Progreso del lote: Dima genera y crea cada artículo, uno por uno.'
+              : 'Edita el contenido si quieres y luego úsalo en un nuevo artículo.'}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {loading ? (
+          {genMode === 'batch' ? (
+            <div className="space-y-3">
+              {batchItems.length === 0 && !batchRunning ? (
+                <div className="py-16 text-center">
+                  <div className="mx-auto size-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center ring-1 ring-emerald-200 mb-3 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800">
+                    <ListChecks className="size-6" />
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Escribe la lista de títulos y presiona "Generar lote". Verás el progreso aquí, artículo por artículo.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>
+                      {batchProcessed}/{batchItems.length} procesados · {batchDoneCount} creados
+                      {batchErrorCount ? ` · ${batchErrorCount} con error` : ''}
+                    </span>
+                    <span>{batchPct}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-muted overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 transition-all duration-500"
+                      style={{ width: `${batchPct}%` }}
+                    />
+                  </div>
+                  {batchRunning && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => {
+                        stopRef.current = true
+                      }}
+                    >
+                      <Ban />
+                      Detener (termina el que está en curso)
+                    </Button>
+                  )}
+                  <div className="max-h-96 overflow-y-auto space-y-2 pr-1">
+                    {batchItems.map((it, i) => (
+                      <div key={i} className="flex items-start gap-2 rounded-lg border p-2.5 text-sm">
+                        <span className="mt-0.5 shrink-0">
+                          {it.state === 'done' ? (
+                            <CheckCircle2 className="size-4 text-emerald-600" />
+                          ) : it.state === 'error' ? (
+                            <XCircle className="size-4 text-red-500" />
+                          ) : it.state === 'pending' ? (
+                            <Clock3 className="size-4 text-muted-foreground" />
+                          ) : (
+                            <Loader2 className="size-4 animate-spin text-emerald-600" />
+                          )}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium truncate">{it.resultTitle || it.title}</p>
+                          {it.state === 'error' && <p className="text-xs text-red-500 mt-0.5">{it.error}</p>}
+                          {it.state === 'done' && it.slug && (
+                            <p className="text-xs text-muted-foreground mt-0.5 truncate">Creado: /{it.slug}</p>
+                          )}
+                        </div>
+                        {it.state === 'done' && (
+                          <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 shrink-0">
+                            Creado
+                          </Badge>
+                        )}
+                        {it.state === 'error' && (
+                          <Badge variant="destructive" className="shrink-0">Error</Badge>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {!batchRunning && batchItems.length > 0 && (
+                    <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3 text-sm flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        Lote terminado: <strong>{batchDoneCount} artículos creados</strong>
+                        {batchErrorCount ? `, ${batchErrorCount} fallidos` : ''}.
+                      </span>
+                      {onGoToArticles && (
+                        <Button
+                          size="sm"
+                          onClick={onGoToArticles}
+                          className="bg-emerald-600 hover:bg-emerald-700 shrink-0"
+                        >
+                          Ver artículos
+                          <ArrowRight />
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          ) : loading ? (
             <div className="space-y-3">
               <Skeleton className="h-6 w-3/4" />
               <Skeleton className="h-4 w-full" />

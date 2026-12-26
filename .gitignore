@@ -18,3 +18,7 @@ prisma/seed-social.ts
 
 # build artifacts
 *.tsbuildinfo
+
+# secretos locales de desarrollo (no versionar nunca)
+.env.local
+.env*.local
