@@ -90,6 +90,7 @@ import {
 } from 'lucide-react'
 import type { CrmContact } from '@/lib/types'
 import { useAppStore } from '@/lib/store'
+import { waLink } from '@/lib/whatsapp'
 
 // ---------- Tipos locales ----------
 
@@ -1273,11 +1274,10 @@ function SuccessDialog({ invoice, onClose, onToast }: SuccessDialogProps) {
   const message = `Estimado/a ${invoice.clientName || 'Cliente'}, su factura ${invoice.number} por ${usd(invoice.total)} está lista. Pague aquí: ${link}`
 
   const openWhatsApp = () => {
-    const phone = (invoice.clientPhone || '').replace(/[^0-9]/g, '')
-    let p = phone
-    if (phone.length === 10 && !phone.startsWith('0')) p = `593${phone}`
-    const url = `https://wa.me/${p}?text=${encodeURIComponent(message)}`
-    window.open(url, '_blank', 'noopener')
+    // waLink normaliza el teléfono a internacional (593...) para que el chat
+    // abra siempre en WhatsApp y no caiga en SMS.
+    const url = waLink(invoice.clientPhone, message)
+    if (url) window.open(url, '_blank', 'noopener')
   }
 
   const openEmail = () => {

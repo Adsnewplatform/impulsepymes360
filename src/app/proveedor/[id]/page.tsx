@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { notFound } from 'next/navigation'
+import { waLink } from '@/lib/whatsapp'
 import {
   Store, MapPin, Phone, MessageCircle, Star, BadgeCheck, Package,
   ArrowLeft, ExternalLink, Navigation, Clock, ShoppingBag, Search,
@@ -112,17 +113,24 @@ export default async function SupplierStorefrontPage({
   const description = provider?.description || null
   const mobile = provider?.mobile || null
 
-  // ---- 3. Contacto efectivo ----
-  const whatsappNumber = (supplier.phone || mobile || '').replace(/\D/g, '')
-  const phoneDisplay = supplier.phone || mobile || null
-
-  // ---- 4. Vistas (no bloqueante) ----
+  // ---- 3. Vistas (no bloqueante) ----
   db.supplier
     .update({ where: { id }, data: { /* campo plano, sin contador dedicado */ } })
     .catch(() => {})
 
   const mainBranch =
     supplier.branches.find((b) => b.isMain) || supplier.branches[0] || null
+
+  // ---- 5. Contacto efectivo (ya con la sucursal principal) ----
+  // WhatsApp: preferimos el campo WhatsApp de la sucursal; si no hay, el
+  // teléfono del negocio (en Ecuador el celular ES WhatsApp). waLink normaliza
+  // a formato internacional (593...) para que wa.me funcione siempre y trae
+  // el mensaje prellenado con la fuente del lead.
+  const waHref = waLink(
+    mainBranch?.whatsapp || supplier.phone || mobile,
+    `Hola ${supplier.companyName}, los encontré en Dimarclub`
+  )
+  const phoneDisplay = supplier.phone || mobile || null
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-emerald-50/40 via-background to-background">
@@ -204,9 +212,9 @@ export default async function SupplierStorefrontPage({
 
               {/* CTAs */}
               <div className="flex flex-wrap gap-2 md:justify-end">
-                {whatsappNumber && (
+                {waHref && (
                   <a
-                    href={`https://wa.me/${whatsappNumber}`}
+                    href={waHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700"

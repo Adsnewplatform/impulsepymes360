@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import type { WebsiteExpress, Provider, MediaFolder } from '@/lib/types'
 import { resolveVideoEmbed, videoNetworkLabel } from '@/lib/video-embed'
+import { waLink } from '@/lib/whatsapp'
 import { cn } from '@/lib/utils'
 
 interface PublicSiteData {
@@ -336,9 +337,9 @@ export function PublicWebsiteView({ site, products }: { site: PublicSiteData; pr
               </div>
             </a>
           )}
-          {site.contactWhatsapp && (
+          {site.contactWhatsapp && waLink(site.contactWhatsapp) && (
             <a
-              href={`https://wa.me/${site.contactWhatsapp.replace(/\D/g, '')}`}
+              href={waLink(site.contactWhatsapp) as string}
               target="_blank" rel="noopener noreferrer"
               className="flex items-center gap-3 p-4 rounded-xl border border-gray-200 hover:shadow-md transition"
             >
@@ -400,7 +401,7 @@ export function PublicWebsiteView({ site, products }: { site: PublicSiteData; pr
             {Object.entries(site.socialLinks).map(([network, handle]) => {
               const Icon = SOCIAL_ICONS[network] || ExternalLink
               const url = network === 'whatsapp'
-                ? `https://wa.me/${handle.replace(/\D/g, '')}`
+                ? waLink(handle as string) ?? '#'
                 : network === 'instagram'
                 ? `https://instagram.com/${handle.replace('@', '')}`
                 : network === 'facebook'

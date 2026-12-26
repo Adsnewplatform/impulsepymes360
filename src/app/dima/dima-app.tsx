@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useSession, signIn, signOut } from 'next-auth/react'
 import { toast } from 'sonner'
+import { waLink } from '@/lib/whatsapp'
 import {
   Mic, MicOff, Search, MapPin, Phone, MessageCircle, Star, X, Loader2,
   Sparkles, TrendingUp, Wallet, Users, Award, Download, ChevronRight,
@@ -44,6 +45,7 @@ interface SearchResult {
   address?: string | null
   phone?: string | null
   whatsapp?: string | null
+  supplierName?: string | null  // para PRODUCT: razón social del vendedor
   rating: number
   imageUrl?: string | null
   matchedPhrases: string[]
@@ -983,9 +985,16 @@ function FeaturedCard({ result, onOpen }: { result: SearchResult; onOpen: () => 
       )}
       {/* Acciones directas: WhatsApp verde + Ver tienda */}
       <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
-        {result.whatsapp && (
+        {(result.whatsapp || result.phone) && waLink(result.whatsapp || result.phone) && (
           <a
-            href={`https://wa.me/${result.whatsapp.replace(/\D/g, '')}`}
+            href={
+              waLink(
+                result.whatsapp || result.phone,
+                result.type === 'PRODUCT' && result.supplierName
+                  ? `Hola ${result.supplierName}, los encontré en Dimarclub. Me interesa: ${result.name}`
+                  : `Hola ${result.name}, los encontré en Dimarclub`
+              ) as string
+            }
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
@@ -1205,9 +1214,16 @@ function ResultCard({ result, onOpen }: { result: SearchResult; onOpen: () => vo
           - Tienda: link al storefront público del proveedor en /proveedor/[id].
           El click en la card sigue abriendo el DetailDialog para ver más info. */}
       <div style={{ display: 'flex', gap: 8, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}`, flexWrap: 'wrap' }}>
-        {result.whatsapp && (
+        {(result.whatsapp || result.phone) && waLink(result.whatsapp || result.phone) && (
           <a
-            href={`https://wa.me/${result.whatsapp.replace(/\D/g, '')}`}
+            href={
+              waLink(
+                result.whatsapp || result.phone,
+                result.type === 'PRODUCT' && result.supplierName
+                  ? `Hola ${result.supplierName}, los encontré en Dimarclub. Me interesa: ${result.name}`
+                  : `Hola ${result.name}, los encontré en Dimarclub`
+              ) as string
+            }
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}

@@ -427,7 +427,9 @@ export async function POST(req: NextRequest) {
         sector: branch?.sector || null,
         address: branch?.address || supplier.address || null,
         phone: branch?.phone || supplier.phone || null,
-        whatsapp: branch?.whatsapp || null,
+        // Respaldo: si la sucursal no tiene WhatsApp, el teléfono del negocio
+        // (en Ecuador el celular ES WhatsApp). La UI lo normaliza con waLink.
+        whatsapp: branch?.whatsapp || supplier.phone || fallback?.phone || null,
         rating: supplier.rating || 0,
         imageUrl: null,
         matchedPhrases: phrases.map((p) => p.phrase),
@@ -467,7 +469,8 @@ export async function POST(req: NextRequest) {
         sector: branch?.sector || null,
         address: branch?.address || s.address || null,
         phone: branch?.phone || s.phone || null,
-        whatsapp: branch?.whatsapp || null,
+        // Respaldo: teléfono del negocio como WhatsApp (la UI normaliza).
+        whatsapp: branch?.whatsapp || s.phone || null,
         rating: s.rating || 0,
         imageUrl: null,
         matchedPhrases: matchedForThis,
@@ -506,7 +509,8 @@ export async function POST(req: NextRequest) {
         sector: null,
         address: p.supplier?.address || null,
         phone: p.supplier?.phone || null,
-        whatsapp: null,
+        // Respaldo: teléfono del vendedor como WhatsApp (la UI normaliza).
+        whatsapp: p.supplier?.phone || null,
         rating: p.rating || 0,
         imageUrl: p.imageUrl,
         matchedPhrases: [],

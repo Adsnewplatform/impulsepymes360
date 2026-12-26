@@ -55,6 +55,7 @@ import {
   Play,
 } from 'lucide-react'
 import { resolveVideoEmbed, videoNetworkLabel } from '@/lib/video-embed'
+import { waNumber } from '@/lib/whatsapp'
 
 // ===================== Tipos locales =====================
 
@@ -224,9 +225,10 @@ function normalizePhone(n: string): string {
 }
 
 function whatsappUrl(n?: string | null): string | null {
-  const digits = normalizePhone(n || '')
-  if (!digits) return null
-  return `https://wa.me/${digits}`
+  // waNumber normaliza a formato internacional (593...) — sin él, un número
+  // guardado como 0967415995 rompe el chat de WhatsApp y sugiere SMS.
+  const num = waNumber(n)
+  return num ? `https://wa.me/${num}` : null
 }
 
 function socialUrl(platform: keyof SocialLinks, handle?: string | null): string | null {
