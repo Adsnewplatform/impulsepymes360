@@ -52,7 +52,9 @@ import {
   Search,
   Check,
   Settings2,
+  Play,
 } from 'lucide-react'
+import { resolveVideoEmbed, videoNetworkLabel } from '@/lib/video-embed'
 
 // ===================== Tipos locales =====================
 
@@ -386,7 +388,7 @@ function WebsitePreview({ site, products }: { site: PreviewSite; products: Previ
   const cover = site.provider?.coverUrl || null
   const heroImg = site.heroImageUrl || cover || null
   const heroVideo = site.heroVideoUrl || null
-  const youtubeId = heroVideo ? (heroVideo.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})/) || [])[1] : null
+  const video = resolveVideoEmbed(heroVideo)
   const hours = site.businessHours
   const social = site.socialLinks || {}
   const initial = company.charAt(0).toUpperCase()
@@ -472,14 +474,27 @@ function WebsitePreview({ site, products }: { site: PreviewSite; products: Previ
             </div>
           </div>
           <div className="aspect-[4/3] rounded-xl overflow-hidden bg-gray-100 shadow-sm">
-            {youtubeId ? (
+            {video && video.kind !== 'external' ? (
               <iframe
                 className="w-full h-full"
-                src={`https://www.youtube.com/embed/${youtubeId}`}
+                src={video.kind === 'youtube' ? `https://www.youtube.com/embed/${video.videoId}` : video.embedSrc}
                 title={company}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
               />
+            ) : video && video.kind === 'external' ? (
+              <a
+                href={video.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gray-50 px-4 text-center transition hover:shadow-md"
+              >
+                <span className="grid size-12 place-items-center rounded-full text-white shadow-md" style={{ background: primary }}>
+                  <Play className="size-5 fill-current" />
+                </span>
+                <span className="font-semibold text-sm text-gray-900">{videoNetworkLabel(video.network)}</span>
+                <span className="text-xs text-gray-500">Se abre en una pestaña nueva</span>
+              </a>
             ) : heroImg ? (
               <img src={heroImg} alt={company} className="w-full h-full object-cover" />
             ) : (
@@ -494,13 +509,13 @@ function WebsitePreview({ site, products }: { site: PreviewSite; products: Previ
           id="inicio"
           className="relative min-h-[380px] sm:min-h-[460px] flex items-center justify-center text-center text-white overflow-hidden"
         >
-          {youtubeId ? (
+          {video && (video.kind === 'youtube' || video.kind === 'facebook') ? (
             <div className="absolute inset-0 w-full h-full">
               <iframe
                 className="w-full h-full"
-                src={`https://www.youtube.com/embed/${youtubeId}?autoplay=0&controls=1`}
+                src={video.kind === 'youtube' ? `https://www.youtube.com/embed/${video.videoId}?autoplay=0&controls=1` : video.embedSrc}
                 title={company}
-                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
               />
             </div>
@@ -530,6 +545,17 @@ function WebsitePreview({ site, products }: { site: PreviewSite; products: Previ
                 Contactar
               </a>
             </div>
+            {video?.kind === 'external' && (
+              <a
+                href={video.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-white/90 underline decoration-white/40 underline-offset-4 transition hover:text-white"
+              >
+                <Play className="size-4 fill-current" />
+                {videoNetworkLabel(video.network)}
+              </a>
+            )}
           </div>
         </section>
       )}
@@ -550,6 +576,33 @@ function WebsitePreview({ site, products }: { site: PreviewSite; products: Previ
               Contactar <ArrowRight className="size-4" />
             </a>
           </div>
+          {video && video.kind !== 'external' && (
+            <div className="relative mx-auto mt-10 w-full max-w-2xl aspect-video">
+              <iframe
+                className="absolute inset-0 w-full h-full rounded-xl"
+                src={video.kind === 'youtube' ? `https://www.youtube.com/embed/${video.videoId}` : video.embedSrc}
+                title={company}
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
+            </div>
+          )}
+          {video?.kind === 'external' && (
+            <a
+              href={video.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mx-auto mt-10 flex max-w-2xl flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed bg-gray-50 px-6 py-8 text-center transition hover:shadow-md"
+              style={{ borderColor: `${primary}88` }}
+            >
+              <span className="grid size-12 place-items-center rounded-full text-white shadow-md" style={{ background: primary }}>
+                <Play className="size-5 fill-current" />
+              </span>
+              <span className="font-semibold text-sm text-gray-900">{videoNetworkLabel(video.network)}</span>
+              <span className="text-xs text-gray-500">Se abre en una pestaña nueva</span>
+            </a>
+          )}
         </section>
       )}
 
@@ -583,6 +636,17 @@ function WebsitePreview({ site, products }: { site: PreviewSite; products: Previ
                 Contactar
               </a>
             </div>
+            {video?.kind === 'external' && (
+              <a
+                href={video.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-white/90 underline decoration-white/40 underline-offset-4 transition hover:text-white"
+              >
+                <Play className="size-4 fill-current" />
+                {videoNetworkLabel(video.network)}
+              </a>
+            )}
           </div>
           <div
             className="absolute bottom-0 left-0 right-0 h-10 bg-white"

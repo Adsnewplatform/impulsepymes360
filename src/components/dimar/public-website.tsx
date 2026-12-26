@@ -2,9 +2,11 @@
 
 import {
   ShoppingBag, MapPin, Phone, Mail, Clock, MessageCircle, Instagram,
-  Facebook, Music2, ArrowRight, Star, ExternalLink, Truck, Gift,
+  Facebook, Music2, ArrowRight, Star, ExternalLink, Truck, Gift, Play,
 } from 'lucide-react'
 import type { WebsiteExpress, Provider, MediaFolder } from '@/lib/types'
+import { resolveVideoEmbed, videoNetworkLabel } from '@/lib/video-embed'
+import { cn } from '@/lib/utils'
 
 interface PublicSiteData {
   id: string
@@ -54,6 +56,80 @@ interface Product {
 }
 
 const fmtUsd = (n: number) => `$${(n || 0).toFixed(2)}`
+
+// Bloque de video del hero: soporta YouTube (iframe), Facebook (plugin oficial)
+// y cualquier otro link (tarjeta "Ver video" que abre en pestaña nueva).
+// tone: 'dark' = va sobre fondo de color/gradiente (texto blanco),
+//       'light' = va sobre fondo blanco (texto oscuro).
+function SiteVideoBlock({ url, title, primary, className, tone = 'light' }: {
+  url: string | null
+  title: string
+  primary: string
+  className?: string
+  tone?: 'light' | 'dark'
+}) {
+  const video = resolveVideoEmbed(url)
+  if (!video) return null
+
+  if (video.kind === 'youtube') {
+    return (
+      <div className={cn('relative w-full aspect-video', className)}>
+        <iframe
+          src={`https://www.youtube.com/embed/${video.videoId}`}
+          title={title}
+          className="absolute inset-0 w-full h-full rounded-xl"
+          frameBorder="0"
+          loading="lazy"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+        />
+      </div>
+    )
+  }
+
+  if (video.kind === 'facebook') {
+    return (
+      <div className={cn('relative w-full aspect-video', className)}>
+        <iframe
+          src={video.embedSrc}
+          title={title}
+          className="absolute inset-0 w-full h-full rounded-xl"
+          style={{ border: 'none', background: '#f0f2f5' }}
+          loading="lazy"
+          allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+          allowFullScreen
+        />
+      </div>
+    )
+  }
+
+  return (
+    <a
+      href={video.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn(
+        'group flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition hover:shadow-md',
+        tone === 'dark' ? 'bg-white/10 backdrop-blur-sm' : 'bg-gray-50',
+        className,
+      )}
+      style={{ borderColor: `${primary}88` }}
+    >
+      <span
+        className="grid size-12 place-items-center rounded-full text-white shadow-md transition group-hover:scale-105"
+        style={{ background: primary }}
+      >
+        <Play className="size-5 fill-current" />
+      </span>
+      <span className={cn('font-semibold text-sm', tone === 'dark' ? 'text-white' : 'text-gray-900')}>
+        {videoNetworkLabel(video.network)}
+      </span>
+      <span className={cn('text-xs', tone === 'dark' ? 'text-white/70' : 'text-gray-500')}>
+        Se abre en una pestaña nueva
+      </span>
+    </a>
+  )
+}
 
 const DAYS: Record<string, string> = {
   mon: 'Lunes', tue: 'Martes', wed: 'Miércoles', thu: 'Jueves',
@@ -112,22 +188,14 @@ export function PublicWebsiteView({ site, products }: { site: PublicSiteData; pr
             <a href="#productos" className="px-6 py-3 rounded-lg text-white font-medium" style={{ background: primary }}>Ver productos</a>
             <a href="#contacto" className="px-6 py-3 rounded-lg border-2 font-medium" style={{ borderColor: primary, color: primary }}>Contactar</a>
           </div>
-          {/* Video de YouTube (si existe) */}
-          {site.heroVideoUrl && (() => {
-            const ytId = site.heroVideoUrl!.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})/)?.[1]
-            return ytId ? (
-              <div className="mt-10 relative w-full max-w-2xl mx-auto" style={{ aspectRatio: '16/9' }}>
-                <iframe
-                  src={`https://www.youtube.com/embed/${ytId}`}
-                  title={site.heroTitle || provider.companyName}
-                  className="absolute inset-0 w-full h-full rounded-xl"
-                  frameBorder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : null
-          })()}
+          {/* Video de YouTube, Facebook o enlace (si existe) */}
+          <SiteVideoBlock
+            url={site.heroVideoUrl}
+            title={site.heroTitle || provider.companyName}
+            primary={primary}
+            tone="light"
+            className="mt-10 max-w-2xl mx-auto"
+          />
         </section>
       ) : (
         <section className="relative overflow-hidden">
@@ -150,22 +218,14 @@ export function PublicWebsiteView({ site, products }: { site: PublicSiteData; pr
                 </a>
               </div>
             </div>
-            {/* Video de YouTube (si existe) */}
-            {site.heroVideoUrl && (() => {
-              const ytId = site.heroVideoUrl!.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})/)?.[1]
-              return ytId ? (
-                <div className="mt-10 relative w-full max-w-2xl" style={{ aspectRatio: '16/9' }}>
-                  <iframe
-                    src={`https://www.youtube.com/embed/${ytId}`}
-                    title={site.heroTitle || provider.companyName}
-                    className="absolute inset-0 w-full h-full rounded-xl shadow-lg"
-                    frameBorder="0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                </div>
-              ) : null
-            })()}
+            {/* Video de YouTube, Facebook o enlace (si existe) */}
+            <SiteVideoBlock
+              url={site.heroVideoUrl}
+              title={site.heroTitle || provider.companyName}
+              primary={primary}
+              tone="dark"
+              className="mt-10 max-w-2xl"
+            />
           </div>
         </section>
       )}

@@ -521,6 +521,7 @@ export interface WebsiteExpress {
   heroTitle?: string | null
   heroSubtitle?: string | null
   heroImageUrl?: string | null
+  heroVideoUrl?: string | null
   aboutText?: string | null
   contactEmail?: string | null
   contactPhone?: string | null

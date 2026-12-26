@@ -26,7 +26,7 @@ export default async function PublicWebsitePage({ params }: { params: Promise<{ 
     include: {
       provider: {
         select: {
-          id: true, companyName: true, category: true, city: true, logoUrl: true, coverUrl: true,
+          id: true, userId: true, companyName: true, category: true, city: true, logoUrl: true, coverUrl: true,
           phone: true, mobile: true, address: true, description: true, affiliateRate: true,
           websiteSlug: true,
         },
@@ -56,7 +56,8 @@ export default async function PublicWebsitePage({ params }: { params: Promise<{ 
   await db.websiteExpress.update({ where: { id: site.id }, data: { views: { increment: 1 } } }).catch(() => {})
 
   // Buscar productos del marketplace
-  const supplier = await db.supplier.findFirst({ where: { userId: site.providerId } })
+  // El Supplier se vincula por el userId del dueño del Provider (no por el id del Provider).
+  const supplier = await db.supplier.findFirst({ where: { userId: site.provider.userId } })
   let products: Array<{ id: string; name: string; price: number; compareAtPrice: number | null; imageUrl: string | null; slug: string; description: string | null; featured: boolean }> = []
   if (supplier) {
     products = await db.product.findMany({
