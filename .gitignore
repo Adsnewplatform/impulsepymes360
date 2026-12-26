@@ -15,3 +15,6 @@ examples/
 mini-services/
 prisma/seed-fuerza.ts
 prisma/seed-social.ts
+
+# build artifacts
+*.tsbuildinfo

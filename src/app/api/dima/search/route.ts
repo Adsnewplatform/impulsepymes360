@@ -28,6 +28,10 @@ const ES_STOPWORDS = new Set([
   'esta', 'este', 'esto', 'aqui', 'alli', 'hay', 'mas', 'muy', 'sin', 'con',
   'por', 'las', 'los', 'que', 'una', 'uno', 'unos', 'unas', 'del', 'sus', 'usted',
   'quieres', 'puedes', 'saber', 'donde', 'cuanto', 'cuestan', 'cuesta', 'tal',
+  // Palabras genéricas de navegar: no describen el QUÉ (producto/servicio).
+  'negocio', 'negocios', 'tienda', 'tiendas', 'empresa', 'empresas',
+  'proveedor', 'proveedores', 'lugar', 'lugares', 'encontrar', 'encuentra',
+  'busca', 'listado', 'directorio', 'registrados', 'inscritos', 'afiliados',
 ])
 
 // Normaliza: minúsculas, sin acentos (año -> ano, ferretería -> ferreteria).
@@ -146,11 +150,12 @@ export async function POST(req: NextRequest) {
     }
 
     const whatTokens = qTokens.filter((t) => !locationWords.has(t))
-    // Si el usuario solo buscó una ciudad ("negocios en Sto Domingo"), el
-    // DÓNDE se vuelve el QUÉ y buscamos por cualquier token (comportamiento
-    // de búsqueda por ciudad).
-    const relevanceTokens = whatTokens.length > 0 ? whatTokens : qTokens
+    const locationTokensFromQuery = qTokens.filter((t) => locationWords.has(t))
+    // Búsqueda solo por ciudad ("negocios en Sto Domingo"): el DÓNDE se vuelve
+    // el QUÉ y el gate pasa a ser "el negocio está en esa ciudad".
+    const isCitySearch = whatTokens.length === 0
     // Tokens para las cláusulas contains de la BD: tokens + tallos (singular).
+    const relevanceTokens = isCitySearch ? qTokens : whatTokens
     const dbTokens = Array.from(new Set(relevanceTokens.flatMap((t) => [t, stemOf(t)])))
 
     // ---- 2. Búsqueda en SearchPhrase (status=ACTIVE) ----
@@ -200,9 +205,9 @@ export async function POST(req: NextRequest) {
       productOr.push({ description: { contains: t, mode: 'insensitive' } })
       productOr.push({ tags: { contains: t, mode: 'insensitive' } })
     }
-    if (aiContext.category) {
-      productOr.push({ tags: { contains: aiContext.category, mode: 'insensitive' } })
-    }
+    // NOTA: aiContext.category (adivinado por IA, ej: TECNOLOGIA) NO se usa
+    // aquí a propósito: arrastraría productos de esa categoría aunque no
+    // tengan nada que ver con lo que el usuario buscó (fuga de relevancia).
     const products = await db.product.findMany({
       where: { status: 'ACTIVE', OR: productOr },
       include: { supplier: true, category: true },
@@ -230,6 +235,13 @@ export async function POST(req: NextRequest) {
     if (cityNeed) {
       supplierOr.push({ city: { contains: cityNeed, mode: 'insensitive' } })
       supplierOr.push({ branches: { some: { city: { contains: cityNeed, mode: 'insensitive' } } } })
+    }
+    // Sin IA (o para asegurar), los tokens de ciudad del query también traen
+    // candidatos: así la búsqueda por ciudad funciona incluso si la
+    // extracción de intención falla.
+    for (const t of locationTokensFromQuery) {
+      supplierOr.push({ city: { contains: t, mode: 'insensitive' } })
+      supplierOr.push({ branches: { some: { city: { contains: t, mode: 'insensitive' } } } })
     }
     const suppliers = await db.supplier.findMany({
       where: {
@@ -275,7 +287,20 @@ export async function POST(req: NextRequest) {
 
     const relevantSupplierIds = new Set<string>()
     for (const s of suppliers) {
-      if (supplierWhatHits(s) >= 1) relevantSupplierIds.add(s.id)
+      if (isCitySearch) {
+        // Solo ciudad: basta con que el negocio esté en la ciudad pedida.
+        const cityHay = norm(
+          [s.city, ...(s.branches || []).map((b) => b.city)].filter(Boolean).join(' ')
+        )
+        if (
+          locationTokensFromQuery.some((t) => cityHay.includes(t)) ||
+          supplierWhatHits(s) >= 1
+        ) {
+          relevantSupplierIds.add(s.id)
+        }
+      } else if (supplierWhatHits(s) >= 1) {
+        relevantSupplierIds.add(s.id)
+      }
     }
     for (const sid of productMatchBySupplier.keys()) {
       relevantSupplierIds.add(sid)
@@ -467,6 +492,9 @@ export async function POST(req: NextRequest) {
         const stem = stemOf(t)
         return pHay.includes(t) || pHay.includes(stem)
       }).length
+      // Puerta de relevancia por producto: sin match del QUÉ no entra (evita
+      // que arrastre a su proveedor por un tag de categoría suelto).
+      if (hits === 0) continue
       results.push({
         type: 'PRODUCT',
         id: p.id,
