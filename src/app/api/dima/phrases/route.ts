@@ -123,7 +123,7 @@ export async function POST(req: NextRequest) {
       category: category || null,
       isPremium: !!isPremium,
       status: 'ACTIVE',
-      monthlyPrice: isIncluded ? 0 : 1,
+      monthlyPrice: isIncluded ? 0 : 2,
       paidUntil: isIncluded ? null : new Date(Date.now() + 30 * 86400000),
     },
   })

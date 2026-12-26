@@ -2864,7 +2864,7 @@ function DimaFrasesTab() {
             <div className="text-sm">
               <p className="font-medium">¿Cómo funcionan las frases Dima?</p>
               <p className="text-muted-foreground text-xs mt-1 leading-relaxed">
-                Cada frase incluida en tu plan es gratis. Cada frase extra cuesta <strong className="text-primary">$1/mes</strong>.
+                Cada frase incluida en tu plan es gratis. Cada frase extra cuesta <strong className="text-primary">$2/mes</strong>.
                 Las frases activas aparecen primero cuando un usuario busca con Dima (voz o texto).
                 Si no pagas, las frases se pausan automáticamente.
               </p>
@@ -2923,7 +2923,7 @@ function AddPhraseDialog({
           <DialogDescription>
             {willBeIncluded
               ? 'Esta frase será incluida en tu plan (sin costo extra).'
-              : 'Has superado las frases incluidas. Costo extra: $1/mes.'}
+              : 'Has superado las frases incluidas. Costo extra: $2/mes.'}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -2948,7 +2948,7 @@ function AddPhraseDialog({
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
           <Button onClick={submit} disabled={creating}>
             {creating ? <Loader2 className="size-4 mr-1 animate-spin" /> : <Plus className="size-4 mr-1" />}
-            {willBeIncluded ? 'Crear frase (incluida)' : 'Crear frase ($1/mes)'}
+            {willBeIncluded ? 'Crear frase (incluida)' : 'Crear frase ($2/mes)'}
           </Button>
         </DialogFooter>
       </DialogContent>

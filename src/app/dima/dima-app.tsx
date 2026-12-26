@@ -1805,7 +1805,7 @@ function HowItWorks({ onPromote }: { onPromote: () => void }) {
         <div>
           <p style={{ margin: 0, fontWeight: 600, color: C.text, fontSize: 14 }}>¿Eres proveedor?</p>
           <p style={{ margin: '4px 0 0', color: C.textDim, fontSize: 13 }}>
-            Compra frases de posicionamiento para aparecer primero en las búsquedas de Dima. Solo <strong style={{ color: C.emerald }}>$1/mes</strong> cada frase extra.
+            Compra frases de posicionamiento para aparecer primero en las búsquedas de Dima. Solo <strong style={{ color: C.emerald }}>$2/mes</strong> cada frase extra.
           </p>
         </div>
       </div>

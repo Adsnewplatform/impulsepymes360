@@ -369,7 +369,7 @@ function SupplierPhrasesCard() {
           <DialogHeader>
             <DialogTitle>Comprar frase de posicionamiento</DialogTitle>
             <DialogDescription>
-              Las frases incluidas en tu plan son gratis. Frases extra cuestan $1/mes c/u.
+              Las frases incluidas en tu plan son gratis. Frases extra cuestan $2/mes c/u.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
