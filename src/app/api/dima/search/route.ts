@@ -14,6 +14,40 @@ const DIMA_ANSWER_SYSTEM =
   'Estilo: español ecuatoriano, cálido, claro y breve (2 a 4 frases), sin listas, sin markdown, sin emojis, sin comillas al inicio ni al final. ' +
   'Responde SOLO con el texto de tu respuesta.'
 
+// ---------- Utilidades de relevancia ----------
+// Dima solo recomienda negocios RELEVANTES con lo que el usuario busca.
+// Separamos el QUÉ (producto/servicio) del DÓNDE (ciudad/sector): un negocio
+// NO entra a los resultados por estar solo en la ciudad pedida — debe
+// matchear además con el producto/servicio (texto propio, frases pagadas o
+// productos activos suyos).
+const ES_STOPWORDS = new Set([
+  'para', 'como', 'donde', 'busco', 'buscar', 'buscando', 'necesito', 'quiero',
+  'comprar', 'compra', 'compras', 'vendo', 'venta', 'ventas', 'oferta', 'ofertas',
+  'precio', 'precios', 'mejor', 'barato', 'baratos', 'cerca', 'tengo', 'hacer',
+  'dime', 'dame', 'puedo', 'favor', 'ecuador', 'todo', 'toda', 'todos', 'todas',
+  'esta', 'este', 'esto', 'aqui', 'alli', 'hay', 'mas', 'muy', 'sin', 'con',
+  'por', 'las', 'los', 'que', 'una', 'uno', 'unos', 'unas', 'del', 'sus', 'usted',
+  'quieres', 'puedes', 'saber', 'donde', 'cuanto', 'cuestan', 'cuesta', 'tal',
+])
+
+// Normaliza: minúsculas, sin acentos (año -> ano, ferretería -> ferreteria).
+const norm = (s: string): string =>
+  (s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+
+// Tokens significativos: palabras de 4+ letras, sin stopwords.
+const tokenize = (s: string): string[] =>
+  norm(s)
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 4 && !ES_STOPWORDS.has(t))
+
+// Tallo simple: quita la 's' final de plurales (secadoras -> secadora,
+// jaulas -> jaula) para matchear singular/plural en ambos sentidos.
+const stemOf = (t: string): string =>
+  t.length >= 5 && t.endsWith('s') ? t.slice(0, -1) : t
+
 // POST /api/dima/search — búsqueda pública con IA (no requiere auth)
 // Body: { query, city?, sector?, lat?, lng?, limit? }
 export async function POST(req: NextRequest) {
@@ -42,6 +76,8 @@ export async function POST(req: NextRequest) {
 
     const q = query.trim()
     const max = Math.min(Math.max(limit || 20, 1), 50)
+    const qNorm = norm(q)
+    const qTokens = tokenize(q)
 
     // ---- 1. Procesar query con IA para extraer intención + city + sector + category ----
     let aiContext: {
@@ -91,10 +127,37 @@ export async function POST(req: NextRequest) {
       // Si la IA falla, seguimos con el query en crudo + filtros pasados.
     }
 
+    // ---- 1b. Separar el QUÉ del DÓNDE ----
+    // Palabras de ciudades/sectores reales de la red: si un token del query es
+    // una ciudad o sector conocido (santo, domingo, quito, norte...), es el
+    // DÓNDE y NUNCA basta por sí solo para considerar relevante un negocio.
+    const [cityRows, branchRows] = await Promise.all([
+      db.supplier.findMany({ select: { city: true } }),
+      db.supplierBranch.findMany({ select: { city: true, sector: true } }),
+    ])
+    const locationWords = new Set<string>()
+    for (const c of [aiContext.city, city, aiContext.sector, sector]) {
+      for (const w of tokenize(c || '')) locationWords.add(w)
+    }
+    for (const r of cityRows) for (const w of tokenize(r.city || '')) locationWords.add(w)
+    for (const b of branchRows) {
+      for (const w of tokenize(b.city || '')) locationWords.add(w)
+      for (const w of tokenize(b.sector || '')) locationWords.add(w)
+    }
+
+    const whatTokens = qTokens.filter((t) => !locationWords.has(t))
+    // Si el usuario solo buscó una ciudad ("negocios en Sto Domingo"), el
+    // DÓNDE se vuelve el QUÉ y buscamos por cualquier token (comportamiento
+    // de búsqueda por ciudad).
+    const relevanceTokens = whatTokens.length > 0 ? whatTokens : qTokens
+    // Tokens para las cláusulas contains de la BD: tokens + tallos (singular).
+    const dbTokens = Array.from(new Set(relevanceTokens.flatMap((t) => [t, stemOf(t)])))
+
     // ---- 2. Búsqueda en SearchPhrase (status=ACTIVE) ----
-    // Incluimos branches del supplier para que los resultados traigan
-    // whatsapp/sector/address de la sucursal principal incluso cuando el
-    // proveedor se encuentra solo por frase (no por texto de perfil).
+    // Una frase paga matchea si contiene el query completo, o si contiene
+    // alguno de los tokens del QUÉ (con tallo, insensible a acentos/plural).
+    // Los tokens de ciudad SOLOS ya no bastan (bug: "secadoras de cacao en
+    // Santo Domingo" metía todas las clínicas de la ciudad).
     const now = new Date()
     const allPhrases = await db.searchPhrase.findMany({
       where: {
@@ -106,14 +169,13 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    const qLower = q.toLowerCase()
-    const aiIntentionLower = (aiContext.intention || q).toLowerCase()
     const matchedPhrases = allPhrases.filter((p) => {
-      const phraseLower = p.phrase.toLowerCase()
-      if (phraseLower.includes(qLower) || qLower.includes(phraseLower)) return true
-      if (phraseLower.includes(aiIntentionLower) || aiIntentionLower.includes(phraseLower)) return true
-      const tokens = qLower.split(/\s+/).filter((t) => t.length >= 4)
-      return tokens.some((t) => phraseLower.includes(t))
+      const phraseNorm = norm(p.phrase)
+      if (phraseNorm.includes(qNorm) || qNorm.includes(phraseNorm)) return true
+      return relevanceTokens.some((t) => {
+        const stem = stemOf(t)
+        return phraseNorm.includes(t) || phraseNorm.includes(stem)
+      })
     })
 
     if (matchedPhrases.length > 0) {
@@ -126,32 +188,48 @@ export async function POST(req: NextRequest) {
     }
 
     // ---- 3. Búsqueda en Product (status=ACTIVE) ----
+    // Insensible a mayúsculas y por tokens: "Secadoras  de cacao" (con doble
+    // espacio y mayúsculas) ahora matchea "secadoras de cacao".
     const productOr: any[] = [
-      { name: { contains: q } },
-      { description: { contains: q } },
-      { tags: { contains: q } },
+      { name: { contains: q, mode: 'insensitive' } },
+      { description: { contains: q, mode: 'insensitive' } },
+      { tags: { contains: q, mode: 'insensitive' } },
     ]
+    for (const t of dbTokens) {
+      productOr.push({ name: { contains: t, mode: 'insensitive' } })
+      productOr.push({ description: { contains: t, mode: 'insensitive' } })
+      productOr.push({ tags: { contains: t, mode: 'insensitive' } })
+    }
     if (aiContext.category) {
-      productOr.push({ tags: { contains: aiContext.category } })
+      productOr.push({ tags: { contains: aiContext.category, mode: 'insensitive' } })
     }
     const products = await db.product.findMany({
       where: { status: 'ACTIVE', OR: productOr },
       include: { supplier: true, category: true },
-      take: max,
+      take: 100,
     })
 
-    // ---- 4. Búsqueda en Supplier con branches activas ----
+    // ---- 4. Búsqueda en Supplier (candidatos por texto o por ciudad) ----
+    // Trae candidatos por texto relevante Y por ciudad pedida; la puerta de
+    // relevancia real se aplica luego en JS (paso 4b).
     const supplierOr: any[] = [
-      { companyName: { contains: q } },
-      { category: { contains: q } },
-      { city: { contains: q } },
-      { address: { contains: q } },
+      { companyName: { contains: q, mode: 'insensitive' } },
+      { category: { contains: q, mode: 'insensitive' } },
+      { address: { contains: q, mode: 'insensitive' } },
     ]
-    if (aiContext.city) {
-      supplierOr.push({ city: { contains: aiContext.city } })
+    for (const t of dbTokens) {
+      supplierOr.push({ companyName: { contains: t, mode: 'insensitive' } })
+      supplierOr.push({ category: { contains: t, mode: 'insensitive' } })
+      // El negocio también es candidato si ALGÚN producto suyo matchea el QUÉ
+      // (ej: JB Construcciones vende "Secadoras de cacao" aunque su nombre no
+      // lo diga). Los productos ya se buscaron arriba con los mismos tokens.
+      supplierOr.push({ products: { some: { name: { contains: t, mode: 'insensitive' } } } })
+      supplierOr.push({ products: { some: { tags: { contains: t, mode: 'insensitive' } } } })
     }
-    if (aiContext.category) {
-      supplierOr.push({ category: { contains: aiContext.category } })
+    const cityNeed = aiContext.city || city
+    if (cityNeed) {
+      supplierOr.push({ city: { contains: cityNeed, mode: 'insensitive' } })
+      supplierOr.push({ branches: { some: { city: { contains: cityNeed, mode: 'insensitive' } } } })
     }
     const suppliers = await db.supplier.findMany({
       where: {
@@ -161,16 +239,55 @@ export async function POST(req: NextRequest) {
         branches: { where: { isActive: true } },
         searchPhrases: { where: { status: 'ACTIVE' } },
       },
-      take: max,
+      take: 200,
     })
+
+    // ---- 4b. Puerta de relevancia por negocio (en JS) ----
+    // whatHits: cuántos tokens del QUÉ matchean el texto propio del negocio
+    // (nombre, rubro y frases pagadas — la dirección y la ciudad son DÓNDE).
+    const supplierWhatHits = (s: {
+      companyName: string
+      category: string | null
+      searchPhrases?: Array<{ phrase: string }>
+    }): number => {
+      const hay = norm(
+        [s.companyName, s.category, ...(s.searchPhrases || []).map((p) => p.phrase)]
+          .filter(Boolean)
+          .join(' | ')
+      )
+      if (!hay) return 0
+      return relevanceTokens.filter((t) => {
+        const stem = stemOf(t)
+        return hay.includes(t) || hay.includes(stem)
+      }).length
+    }
+
+    // Negocios con al menos un producto que matchea el QUÉ (ej: JB Construcciones
+    // aparece porque vende "Secadoras de cacao" aunque su nombre no lo diga).
+    const productMatchBySupplier = new Map<string, string[]>()
+    for (const p of products) {
+      const sid = p.supplierId || p.supplier?.id || null
+      if (!sid) continue
+      const arr = productMatchBySupplier.get(sid) || []
+      arr.push(p.name)
+      productMatchBySupplier.set(sid, arr)
+    }
+
+    const relevantSupplierIds = new Set<string>()
+    for (const s of suppliers) {
+      if (supplierWhatHits(s) >= 1) relevantSupplierIds.add(s.id)
+    }
+    for (const sid of productMatchBySupplier.keys()) {
+      relevantSupplierIds.add(sid)
+    }
 
     // ---- 5. Búsqueda en Category ----
     const categoryOr: any[] = [
-      { name: { contains: q } },
-      { slug: { contains: q } },
+      { name: { contains: q, mode: 'insensitive' } },
+      { slug: { contains: q, mode: 'insensitive' } },
     ]
     if (aiContext.category) {
-      categoryOr.push({ name: { contains: aiContext.category } })
+      categoryOr.push({ name: { contains: aiContext.category, mode: 'insensitive' } })
     }
     const categories = await db.category.findMany({
       where: { OR: categoryOr },
@@ -183,21 +300,20 @@ export async function POST(req: NextRequest) {
     // intención del usuario. Cada artículo termina con un CTA que
     // redirige al usuario a buscar proveedores en Dima.
     const articleOr: any[] = [
-      { title: { contains: q } },
-      { content: { contains: q } },
-      { tags: { contains: q } },
-      { category: { contains: q } },
-      { excerpt: { contains: q } },
+      { title: { contains: q, mode: 'insensitive' } },
+      { content: { contains: q, mode: 'insensitive' } },
+      { tags: { contains: q, mode: 'insensitive' } },
+      { category: { contains: q, mode: 'insensitive' } },
+      { excerpt: { contains: q, mode: 'insensitive' } },
     ]
     if (aiContext.category) {
-      articleOr.push({ category: { contains: aiContext.category } })
+      articleOr.push({ category: { contains: aiContext.category, mode: 'insensitive' } })
     }
     // Buscamos también por cada token significativo del query (para
     // mejorar el recall en consultas tipo "cómo controlar el estrés").
-    const tokens = qLower.split(/\s+/).filter((t) => t.length >= 4)
-    for (const t of tokens) {
-      articleOr.push({ title: { contains: t } })
-      articleOr.push({ tags: { contains: t } })
+    for (const t of dbTokens) {
+      articleOr.push({ title: { contains: t, mode: 'insensitive' } })
+      articleOr.push({ tags: { contains: t, mode: 'insensitive' } })
     }
     const articles = await db.contentArticle.findMany({
       where: {
@@ -220,9 +336,6 @@ export async function POST(req: NextRequest) {
     })
 
     // ---- 6. Ranking y armado de resultados ----
-    // CAMBIO: añadimos `supplierId` y `storeUrl` para que el frontend pueda
-    // enlazar al storefront público del proveedor en /proveedor/[id].
-    // También añadimos campos para ARTICLE (artículos creados por el admin).
     type Result = {
       type: 'SUPPLIER' | 'PRODUCT' | 'CATEGORY' | 'ARTICLE'
       id: string
@@ -240,6 +353,7 @@ export async function POST(req: NextRequest) {
       matchedPhrases: string[]
       branch?: { name: string; address: string; city: string } | null
       isPremium: boolean
+      supplierName?: string | null  // para PRODUCT: razón social del vendedor
       // Campos específicos de ARTICLE
       slug?: string | null
       excerpt?: string | null
@@ -252,13 +366,11 @@ export async function POST(req: NextRequest) {
     const results: Result[] = []
 
     // Helper para construir la URL pública del proveedor.
-    // Todos los tipos de resultado que tengan supplierId enlazan a la misma tienda.
     const buildStoreUrl = (supplierId: string | null | undefined): string | null =>
       supplierId ? `/proveedor/${supplierId}` : null
 
     // Agrupar frases matcheadas por supplierId para evitar resultados
-    // duplicados: antes, un proveedor con 5 frases que matcheaban aparecía
-    // 5 veces. Ahora aparece 1 sola vez con las 5 frases en matchedPhrases.
+    // duplicados: un proveedor con 5 frases que matcheaban aparece 1 sola vez.
     const phrasesBySupplier = new Map<string, typeof matchedPhrases>()
     for (const sp of matchedPhrases) {
       if (!sp.supplier) continue
@@ -267,15 +379,18 @@ export async function POST(req: NextRequest) {
       phrasesBySupplier.set(sp.supplierId, arr)
     }
 
+    // Frases pagadas: solo negocios que pasan la puerta de relevancia.
     for (const [sid, phrases] of phrasesBySupplier) {
+      if (!relevantSupplierIds.has(sid)) continue
       const first = phrases[0]
       const supplier = first.supplier
-      // Las branches ya vienen incluidas en sp.supplier.branches; si no,
-      // buscamos en el array `suppliers` (puede traer más datos si matcheó por texto).
       const fallback = suppliers.find((s) => s.id === sid)
       const branches = supplier?.branches || fallback?.branches || []
       const branch = branches.find((b) => b.isMain) || branches[0] || null
       const isPremium = phrases.some((p) => p.isPremium)
+      const whatHits = supplier
+        ? supplierWhatHits(supplier)
+        : relevanceTokens.length // frase completa matcheada
       results.push({
         type: 'SUPPLIER',
         id: sid,
@@ -293,17 +408,29 @@ export async function POST(req: NextRequest) {
         matchedPhrases: phrases.map((p) => p.phrase),
         branch: branch ? { name: branch.name, address: branch.address, city: branch.city } : null,
         isPremium,
-        score: 100 + (isPremium ? 50 : 0) + (supplier.rating || 0),
+        score:
+          100 +
+          (isPremium ? 50 : 0) +
+          (supplier.rating || 0) +
+          Math.min(whatHits, 3) * 15,
       })
     }
 
+    // Negocios por texto/ciudad: SOLO los relevantes entran a los resultados.
     for (const s of suppliers) {
+      if (!relevantSupplierIds.has(s.id)) continue
       if (results.some((r) => r.type === 'SUPPLIER' && r.id === s.id)) continue
       const branch = s.branches.find((b) => b.isMain) || s.branches[0] || null
       const matchedForThis = s.searchPhrases
         .filter((p) => p.status === 'ACTIVE')
         .map((p) => p.phrase)
         .slice(0, 3)
+      const whatHits = supplierWhatHits(s)
+      const cityHay = norm(
+        [s.city, ...(s.branches || []).map((b) => b.city)].filter(Boolean).join(' ')
+      )
+      const cityBonus = cityNeed && cityHay.includes(norm(cityNeed)) ? 10 : 0
+      const productBonus = productMatchBySupplier.has(s.id) ? 15 : 0
       results.push({
         type: 'SUPPLIER',
         id: s.id,
@@ -324,14 +451,22 @@ export async function POST(req: NextRequest) {
         score:
           60 +
           (s.rating || 0) +
-          (aiContext.city && branch?.city?.toLowerCase().includes(aiContext.city.toLowerCase()) ? 10 : 0),
+          cityBonus +
+          productBonus +
+          Math.min(whatHits, 3) * 20,
       })
     }
 
     for (const p of products) {
-      // CAMBIO: un producto arrastra el supplierId para que el cliente pueda
-      // saltar a la tienda del proveedor que lo vende.
+      // Un producto arrastra el supplierId para que el cliente pueda
+      // saltar a la tienda del proveedor que lo vende. El score premia
+      // los productos que matchean más tokens del QUÉ.
       const sid = p.supplierId || p.supplier?.id || null
+      const pHay = norm([p.name, p.description, p.longDescription, p.tags].filter(Boolean).join(' | '))
+      const hits = relevanceTokens.filter((t) => {
+        const stem = stemOf(t)
+        return pHay.includes(t) || pHay.includes(stem)
+      }).length
       results.push({
         type: 'PRODUCT',
         id: p.id,
@@ -349,7 +484,8 @@ export async function POST(req: NextRequest) {
         matchedPhrases: [],
         branch: null,
         isPremium: false,
-        score: 40 + (p.rating || 0) + (p.featured ? 5 : 0),
+        supplierName: p.supplier?.companyName || null,
+        score: 40 + (p.rating || 0) + (p.featured ? 5 : 0) + Math.min(hits, 3) * 25,
       })
     }
 
@@ -376,20 +512,14 @@ export async function POST(req: NextRequest) {
     }
 
     // ---- 6b. Artículos de contenido (ARTICLE) ----
-    // Los artículos ayudan a Dima a funcionar como "el Google de Ecuador":
-    // el usuario encuentra tips/guías útiles + un CTA que lo lleva a buscar
-    // proveedores. Le damos un score alto para que aparezcan arriba cuando
-    // matchean bien con el query (suelen responder exactamente a la pregunta).
     for (const a of articles) {
-      const titleLower = a.title.toLowerCase()
-      const tagsLower = (a.tags || '').toLowerCase()
-      // Score: bonus si el query matchea el título o tags
+      const titleNorm = norm(a.title)
+      const tagsNorm = norm(a.tags || '')
       let score = 35 + (a.views || 0) / 100
-      if (titleLower.includes(qLower) || qLower.includes(titleLower)) score += 60
-      if (tagsLower && (tagsLower.includes(qLower) || qLower.includes(tagsLower))) score += 30
-      // Bonus por coincidencia de tokens
-      for (const t of tokens) {
-        if (titleLower.includes(t)) score += 8
+      if (titleNorm.includes(qNorm) || qNorm.includes(titleNorm)) score += 60
+      if (tagsNorm && (tagsNorm.includes(qNorm) || qNorm.includes(tagsNorm))) score += 30
+      for (const t of relevanceTokens) {
+        if (titleNorm.includes(t) || titleNorm.includes(stemOf(t))) score += 8
       }
       results.push({
         type: 'ARTICLE',
@@ -421,10 +551,8 @@ export async function POST(req: NextRequest) {
     const finalResults = results.slice(0, max)
 
     // ---- 7. Respuesta conversacional de Dima ----
-    // Con negocios en la red: la IA redacta una recomendación SOLO con datos
-    // reales del listado (regla anti-invención). Sin negocios: respuesta
-    // honesta por plantilla (sin IA, cero riesgo de inventar) + invitación a
-    // registrar el negocio, que alimenta el crecimiento de la red.
+    // Negocios deduplicados por proveedor: si JB aparece como negocio y además
+    // con su producto, cuenta como UN negocio con su producto destacado.
     const businessResults = finalResults.filter((r) => r.type === 'SUPPLIER' || r.type === 'PRODUCT')
     const articleResults = finalResults.filter((r) => r.type === 'ARTICLE')
     let answer = ''
@@ -432,22 +560,65 @@ export async function POST(req: NextRequest) {
 
     if (businessResults.length > 0) {
       answerType = 'BUSINESSES'
-      const lines: string[] = []
-      for (const r of businessResults.slice(0, 8)) {
+      type Entry = {
+        name: string
+        city: string | null
+        storeUrl: string | null
+        premium: boolean
+        products: string[]
+        isSupplier: boolean
+      }
+      const entries = new Map<string, Entry>()
+      for (const r of businessResults) {
+        const sid = r.supplierId || r.id
+        const cur = entries.get(sid)
         if (r.type === 'SUPPLIER') {
-          const parts = [
-            r.name,
-            (r.description || '').slice(0, 60) || null,
-            [r.sector, r.city].filter(Boolean).join(', ') || null,
-            (r.address || '').slice(0, 60) || null,
-            r.isPremium ? 'destacado Premium' : null,
-          ].filter(Boolean)
-          lines.push(`- ${parts.join(' | ')} | tienda: ${r.storeUrl || 'no disponible'}`)
+          if (cur) {
+            cur.name = r.name
+            cur.city = r.city ?? cur.city
+            cur.storeUrl = r.storeUrl || cur.storeUrl
+            cur.premium = cur.premium || r.isPremium
+            cur.isSupplier = true
+          } else {
+            entries.set(sid, {
+              name: r.name,
+              city: r.city ?? null,
+              storeUrl: r.storeUrl,
+              premium: r.isPremium,
+              products: [],
+              isSupplier: true,
+            })
+          }
         } else {
-          const prov = (r.description || '').slice(0, 60) || 'proveedor Dimarclub'
-          lines.push(`- Producto: ${r.name} | ${prov} | tienda: ${r.storeUrl || 'no disponible'}`)
+          if (cur) {
+            if (!cur.products.includes(r.name)) cur.products.push(r.name)
+            if (!cur.isSupplier) {
+              // El negocio se presenta por su razón social, no por el nombre del producto
+              if (r.supplierName) cur.name = r.supplierName
+            }
+          } else {
+            entries.set(sid, {
+              name: r.supplierName || r.name,
+              city: r.city ?? null,
+              storeUrl: r.storeUrl,
+              premium: false,
+              products: [r.name],
+              isSupplier: false,
+            })
+          }
         }
       }
+      const answerList = Array.from(entries.values())
+
+      const lines: string[] = answerList.slice(0, 8).map((e) => {
+        const parts = [
+          e.name,
+          e.premium ? 'destacado Premium' : null,
+          e.city || null,
+          e.products.length ? `productos: ${e.products.slice(0, 3).join(', ')}` : null,
+        ].filter(Boolean)
+        return `- ${parts.join(' | ')} | tienda: ${e.storeUrl || 'no disponible'}`
+      })
       const tipLines = articleResults.slice(0, 2).map((a) => `- ${a.name}`)
       const promptList =
         `Pregunta del usuario: "${q}"\n\n` +
@@ -469,14 +640,17 @@ export async function POST(req: NextRequest) {
       } catch {
         // Fallback sin IA (p.ej. runtime sin salida a la pasarela del SDK):
         // recomendación compuesta 100% con datos reales del listado.
-        const names = businessResults
-          .slice(0, 3)
-          .map((r) => `${r.name}${r.city ? ` (${r.city})` : ''}`)
-        const mas = businessResults.length > 3 ? ' y más' : ''
+        const names = answerList.slice(0, 3).map((e) => {
+          const cityPart = e.city ? ` (${e.city})` : ''
+          const prodPart =
+            e.products.length > 0 ? ` — con ${e.products[0].slice(0, 40)}` : ''
+          return `${e.name}${cityPart}${prodPart}`
+        })
+        const mas = answerList.length > 3 ? ' y más' : ''
         answer =
-          businessResults.length === 1
+          answerList.length === 1
             ? `¡Busca y encontrarás! Para "${q}" te encontré este negocio en Dimarclub: ${names[0]}. Visita su tienda o escríbele por WhatsApp — están listos para atenderte.`
-            : `¡Busca y encontrarás! Para "${q}" te encontré ${businessResults.length} negocios en Dimarclub: ${names.join(', ')}${mas}. Visita su tienda o escríbele por WhatsApp — están listos para atenderte.`
+            : `¡Busca y encontrarás! Para "${q}" te encontré ${answerList.length} negocios en Dimarclub: ${names.join(', ')}${mas}. Visita su tienda o escríbele por WhatsApp — están listos para atenderte.`
       }
     } else {
       answerType = 'NO_BUSINESSES'
@@ -494,8 +668,8 @@ export async function POST(req: NextRequest) {
       results: finalResults.map((r) => ({
         type: r.type,
         id: r.id,
-        supplierId: r.supplierId,   // CAMBIO: incluido en la respuesta
-        storeUrl: r.storeUrl,        // CAMBIO: URL lista para usar en el frontend
+        supplierId: r.supplierId,
+        storeUrl: r.storeUrl,
         name: r.name,
         description: r.description,
         city: r.city,
