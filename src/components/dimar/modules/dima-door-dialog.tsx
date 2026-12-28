@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
-import { Sparkles, Store, ShoppingBag, ChevronRight } from 'lucide-react'
+import { Sparkles, Store, ShoppingBag, ChevronRight, Search } from 'lucide-react'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { LoginDialog } from '@/components/dimar/auth/login-dialog'
 import { useAppStore } from '@/lib/store'
@@ -27,6 +27,7 @@ export function DimaDoorDialog() {
   const setModule = useAppStore((s) => s.setModule)
   const [open, setOpen] = useState(false)
   const [login, setLogin] = useState<{ tab: 'register'; role: 'AFFILIATE' | 'SUPPLIER' } | null>(null)
+  const [q, setQ] = useState('')
 
   useEffect(() => {
     const ref = new URLSearchParams(window.location.search).get('ref')
@@ -70,6 +71,20 @@ export function DimaDoorDialog() {
     setModule('marketplace')
   }
 
+  // Buscar desde el popup: guarda el término y lleva al marketplace con la
+  // búsqueda ya aplicada (el marketplace la lee de sessionStorage al montar).
+  const doSearch = () => {
+    const term = q.trim()
+    if (!term) return
+    try {
+      sessionStorage.setItem('dimadoor_search', term)
+    } catch {
+      /* sin almacenamiento: igual llevar al marketplace */
+    }
+    setOpen(false)
+    setModule('marketplace')
+  }
+
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -93,6 +108,38 @@ export function DimaDoorDialog() {
             <p className="text-sm text-slate-300 mt-4 mb-3">
               Alguien te regaló una tarjeta Dima. ¿Cómo quieres entrar al ecosistema?
             </p>
+
+            {/* Buscador directo — el eslogan de la tarjeta, en acción */}
+            <form
+              className="mt-3 mb-4"
+              onSubmit={(e) => {
+                e.preventDefault()
+                doSearch()
+              }}
+            >
+              <p className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: '#FBBF24' }}>
+                Busca y encontrarás
+              </p>
+              <div className="flex gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
+                  <input
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder="¿Qué buscas? Dima te lo encuentra…"
+                    className="w-full rounded-xl py-2.5 pl-9 pr-3 text-sm bg-slate-900/70 border border-slate-700 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={!q.trim()}
+                  className="shrink-0 rounded-xl px-4 text-sm font-bold text-white transition-colors disabled:opacity-40"
+                  style={{ background: 'linear-gradient(135deg, #0D9488, #14B8A6)' }}
+                >
+                  Buscar
+                </button>
+              </div>
+            </form>
 
             <div className="space-y-2">
               <button

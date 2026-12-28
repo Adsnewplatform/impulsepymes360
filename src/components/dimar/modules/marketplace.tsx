@@ -109,6 +109,21 @@ export function MarketplaceModule() {
       .catch(() => {})
   }, [])
 
+  // Búsqueda que viene del popup de la puerta de Dima (escaneo de tarjeta):
+  // si hay término pendiente en sessionStorage, lo aplica y baja al catálogo.
+  useEffect(() => {
+    try {
+      const term = sessionStorage.getItem('dimadoor_search')
+      if (term) {
+        sessionStorage.removeItem('dimadoor_search')
+        setSearch(term)
+        setTimeout(() => catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 700)
+      }
+    } catch {
+      /* almacenamiento no disponible: continuar normal */
+    }
+  }, [])
+
   // Catalog: refetch when filters change
   useEffect(() => {
     let cancelled = false
