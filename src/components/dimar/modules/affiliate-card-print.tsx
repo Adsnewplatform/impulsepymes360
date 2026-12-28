@@ -8,10 +8,11 @@ import { Button } from '@/components/ui/button'
 
 /**
  * Tarjeta física Dima imprimible del afiliado.
- * Igual a la que Reciclarte fabrica: negro con borde esmeralda, Dima (medio
- * cuerpo) a la izquierda y QR con el enlace de referido del afiliado a la
- * derecha. Permite imprimir 1 tarjeta o una hoja de 10 (2×5 en tamaño real
- * 85.6×54mm, lista para corte).
+ * El fondo es el poster oficial completo de Dima (DIMMA + ciudad neón +
+ * "BUSCA Y ENCONTRARÁS") a tamaño real 85.6×54mm. El QR del enlace de
+ * referido va dentro del cuadro blanco del poster, con el nombre del
+ * afiliado y su código debajo. Permite imprimir 1 tarjeta o una hoja de
+ * 10 (2×5, lista para corte).
  */
 
 function CardFace({ name, code, url }: { name: string; code: string; url: string }) {
@@ -20,48 +21,84 @@ function CardFace({ name, code, url }: { name: string; code: string; url: string
       style={{
         width: '85.6mm',
         height: '54mm',
+        position: 'relative',
         background: '#0B1120',
-        border: '0.6mm solid #0D9488',
         borderRadius: '3.2mm',
-        color: '#F1F5F9',
-        display: 'flex',
-        flexDirection: 'column',
-        padding: '2.6mm 4mm',
         boxSizing: 'border-box',
         overflow: 'hidden',
         flexShrink: 0,
-        gap: '1.6mm',
       }}
     >
-      <div style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontWeight: 800, fontSize: '3.4mm', letterSpacing: '0.3mm', color: '#2DD4BF' }}>
-          DIMAR<span style={{ color: '#FBBF24' }}>CLUB</span>
-        </span>
-        <span style={{ fontSize: '2.1mm', color: '#94A3B8' }}>Dima te ayuda a encontrarlo</span>
+      {/* Poster oficial completo como fondo (pre-cortado al ratio exacto de la tarjeta) */}
+      <img
+        src="/images/dima/dima-card.jpg"
+        alt="Dima — Busca y encontrarás"
+        style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+      />
+      {/* QR dentro del cuadro blanco del poster (cuadro: x 10.3-34.4mm, y 18.5-42mm) */}
+      <div style={{ position: 'absolute', left: '14.1mm', top: '19.3mm', width: '16.5mm', height: '16.5mm', lineHeight: 0 }}>
+        <QRCode value={url} size={128} style={{ width: '100%', height: '100%' }} />
       </div>
-      <div style={{ display: 'flex', width: '100%', flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'space-between', gap: '3mm' }}>
-        <img
-          src="/images/dima/dima-card.jpg"
-          alt="Dima"
-          style={{
-            height: '100%',
-            width: '26mm',
-            objectFit: 'cover',
-            borderRadius: '1.8mm',
-            border: '0.3mm solid #1E293B',
-            flexShrink: 0,
-          }}
-        />
-        <div style={{ background: '#FFFFFF', padding: '1.2mm', borderRadius: '1.2mm', lineHeight: 0, flexShrink: 0 }}>
-          <QRCode value={url} size={128} style={{ width: '20mm', height: '20mm' }} />
-        </div>
+      <div
+        style={{
+          position: 'absolute',
+          left: '10.3mm',
+          top: '36.4mm',
+          width: '24.1mm',
+          textAlign: 'center',
+          color: '#0B1120',
+          fontSize: '1.8mm',
+          fontWeight: 700,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        Regalo de {name}
       </div>
-      <div style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center', fontSize: '2.2mm' }}>
-        <span style={{ fontWeight: 600, maxWidth: '55mm', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          Regalo de {name}
-        </span>
-        <span style={{ color: '#2DD4BF', fontWeight: 700, letterSpacing: '0.2mm' }}>{code}</span>
+      <div
+        style={{
+          position: 'absolute',
+          left: '10.3mm',
+          top: '38.9mm',
+          width: '24.1mm',
+          textAlign: 'center',
+          color: '#0D9488',
+          fontSize: '2.4mm',
+          fontWeight: 800,
+          letterSpacing: '0.2mm',
+        }}
+      >
+        {code}
       </div>
+      <span
+        style={{
+          position: 'absolute',
+          right: '3mm',
+          bottom: '1.6mm',
+          fontSize: '2mm',
+          fontWeight: 800,
+          letterSpacing: '0.2mm',
+          color: '#F1F5F9',
+          textShadow: '0 0 1.2mm rgba(11,17,32,0.9)',
+        }}
+      >
+        DIMAR<span style={{ color: '#FBBF24' }}>CLUB</span>
+      </span>
+      {/* Borde esmeralda dibujado encima para no encoger el fondo */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          right: 0,
+          bottom: 0,
+          border: '0.6mm solid #0D9488',
+          borderRadius: '3.2mm',
+          pointerEvents: 'none',
+        }}
+      />
     </div>
   )
 }
