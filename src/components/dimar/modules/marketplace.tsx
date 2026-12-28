@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useAppStore } from '@/lib/store'
+import { MicButton } from '@/components/dimar/voice-search'
 import { cn } from '@/lib/utils'
 import type { Product, Category, Advertisement } from '@/lib/types'
 import { ProductCard } from '@/components/dimar/product-card'
@@ -262,14 +263,18 @@ export function MarketplaceModule() {
               <div className="relative hidden sm:block">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                 <Input
-                  placeholder="Buscar productos..."
+                  placeholder="Buscar o háblale a Dima..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }}
-                  className="pl-9 w-40 lg:w-56"
+                  className="pl-9 pr-8 w-40 lg:w-56"
                   aria-label="Buscar productos"
                 />
-                {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 size-4 animate-spin text-muted-foreground" />}
+                {loading && <Loader2 className="absolute right-8 top-1/2 -translate-y-1/2 size-4 animate-spin text-muted-foreground" />}
+                <MicButton
+                  onText={(t) => setSearch(t)}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                />
               </div>
               <Select value={sort} onValueChange={setSort}>
                 <SelectTrigger className="w-36 sm:w-40">
@@ -290,13 +295,17 @@ export function MarketplaceModule() {
           <div className="relative sm:hidden mb-4">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
-              placeholder="Buscar productos..."
+              placeholder="Buscar o háblale a Dima..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="pl-9 pr-8"
               aria-label="Buscar productos"
             />
-            {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 size-4 animate-spin text-muted-foreground" />}
+            {loading && <Loader2 className="absolute right-8 top-1/2 -translate-y-1/2 size-4 animate-spin text-muted-foreground" />}
+            <MicButton
+              onText={(t) => setSearch(t)}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+            />
           </div>
 
           {loading ? (

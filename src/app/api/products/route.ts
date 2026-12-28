@@ -20,7 +20,33 @@ export async function GET(req: NextRequest) {
   const limit = parseInt(searchParams.get('limit') || '100')
 
   const where: Record<string, unknown> = { status: 'ACTIVE' }
-  if (q) where.name = { contains: q, mode: 'insensitive' }
+
+  // Busqueda en lenguaje natural: "secadoras de cacao en sto domingo" debe
+  // encontrar "Secadoras de cacao". Separamos en palabras clave (sin
+  // stopwords), cualquier palabra puede matchear nombre, descripcion,
+  // tienda o ciudad del proveedor, y rankeamos por cuantas coinciden.
+  const STOPWORDS = new Set(['por', 'con', 'para', 'los', 'las', 'del', 'que', 'sin', 'sus', 'mas', 'hay', 'donde', 'como'])
+  const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const words = q.split(/[\s,]+/).map(norm).filter((w) => w.length >= 3 && !STOPWORDS.has(w)).slice(0, 6)
+
+  let ranked = false
+  if (q) {
+    if (words.length > 0) {
+      where.OR = words.map((w) => ({
+        OR: [
+          { name: { contains: w, mode: 'insensitive' } },
+          { description: { contains: w, mode: 'insensitive' } },
+          { supplier: { is: { companyName: { contains: w, mode: 'insensitive' } } } },
+          { supplier: { is: { city: { contains: w, mode: 'insensitive' } } } },
+        ],
+      }))
+      ranked = true
+    } else {
+      // Frase sin palabras utiles (ej. "de en"): fallback a frase exacta
+      where.name = { contains: q, mode: 'insensitive' }
+    }
+  }
+
   if (categoryId) where.categoryId = categoryId
   if (supplierId) where.supplierId = supplierId
   if (featured) where.featured = true
@@ -34,8 +60,19 @@ export async function GET(req: NextRequest) {
     where,
     orderBy,
     take: limit,
-    include: { category: true },
+    include: { category: true, supplier: { select: { companyName: true, city: true } } },
   })
+
+  // Relevancia primero cuando hay busqueda y el usuario no pidió un orden explícito:
+  // gana el producto que matchea más palabras de la consulta.
+  if (ranked && sort === 'newest') {
+    const score = (p: (typeof products)[number]) => {
+      const hay = norm(`${p.name} ${p.description || ''} ${p.supplier?.companyName || ''} ${p.supplier?.city || ''}`)
+      return words.reduce((acc, w) => acc + (hay.includes(w) ? 1 : 0), 0)
+    }
+    products.sort((a, b) => score(b) - score(a))
+  }
+
   return NextResponse.json(products)
 }
 

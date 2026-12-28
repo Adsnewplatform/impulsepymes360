@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { Sparkles, Store, ShoppingBag, ChevronRight, Search } from 'lucide-react'
+import { MicButton } from '@/components/dimar/voice-search'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { LoginDialog } from '@/components/dimar/auth/login-dialog'
 import { useAppStore } from '@/lib/store'
@@ -126,8 +127,12 @@ export function DimaDoorDialog() {
                   <input
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
-                    placeholder="¿Qué buscas? Dima te lo encuentra…"
-                    className="w-full rounded-xl py-2.5 pl-9 pr-3 text-sm bg-slate-900/70 border border-slate-700 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                    placeholder="¿Qué buscas? Escribe o háblale a Dima…"
+                    className="w-full rounded-xl py-2.5 pl-9 pr-9 text-sm bg-slate-900/70 border border-slate-700 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+                  />
+                  <MicButton
+                    onText={(t) => setQ(t)}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-slate-400 hover:text-teal-300 hover:bg-teal-500/10 transition-colors"
                   />
                 </div>
                 <button
