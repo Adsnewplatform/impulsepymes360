@@ -40,7 +40,9 @@ export async function POST(req: NextRequest) {
     orderItems.push({ productId: it.productId, quantity: it.quantity, price: p.price })
   }
 
-  const commission = +(subtotal * 0.08).toFixed(2)
+  // Comisión de red de referencia: 3% × 3 niveles sobre el subtotal (combo incluido).
+  // Las comisiones reales por nivel las crea lib/commissions.ts al confirmarse el pago.
+  const commission = +(subtotal * 0.09).toFixed(2)
   const orderNumber = 'DM-' + String(1000 + Math.floor(Math.random() * 9000))
 
   // ---------- PAYPHONE (cobro automático) ----------

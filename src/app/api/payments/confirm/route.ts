@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
             .catch(() => null)
         }
 
-        // 2c. Comisiones de red (1% x 3 niveles) — no falla si no hay sponsor
+        // 2c. Comisiones de red (3% × 3 niveles sobre el subtotal completo, combo incluido) — no falla si no hay sponsor
         await createOrderCommissions(tx, { orderId, buyerId: order.userId, base: order.subtotal }).catch(
           (e) => console.error('[payments/confirm] commissions error (non-blocking):', e)
         )

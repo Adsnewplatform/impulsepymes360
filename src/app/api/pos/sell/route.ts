@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { createOrderCommissions } from '@/lib/commissions'
 import { requireRole } from '@/lib/security/auth'
 
 const VALID_METHODS = new Set(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA', 'SALDO_BILLETERA', 'QR'])
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
   const productIds = items.map((it) => it.productId)
   const products = await db.product.findMany({
     where: { id: { in: productIds } },
-    select: { id: true, supplierId: true, name: true, stock: true, commissionRate: true, price: true },
+    select: { id: true, supplierId: true, name: true, stock: true, commissionRate: true, price: true, slug: true },
   })
 
   if (products.length !== productIds.length) {
@@ -100,9 +101,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No se pudo resolver el comprador' }, { status: 500 })
   }
 
-  // Calcular subtotal, comisión total (ponderada por commissionRate de cada producto)
-  // NUEVO MODELO: marketplace = 1% × 3 niveles (N1 + N2 + N3 = 3% total)
-  // El combo-publibags NO genera comisión marketplace — genera BagInvestment (aporte de capital; rendimiento según resultado publicado)
+  // Calcular subtotal y comisiones de red (3% × 3 niveles, fuente única en lib/commissions.ts)
+  // El combo-publibags genera BagInvestment (aporte de capital) Y TAMBIÉN paga comisiones de red
+  // (decisión de negocio: la base de comisiones es el subtotal completo).
   const subtotal = +items.reduce((s, it) => s + it.price * it.quantity, 0).toFixed(2)
   const productMap = new Map(products.map((p) => [p.id, p]))
 
@@ -111,17 +112,11 @@ export async function POST(req: NextRequest) {
     const p = productMap.get(it.productId)
     return p?.slug === 'combo-publibags'
   })
-  const marketplaceItems = items.filter((it) => {
-    const p = productMap.get(it.productId)
-    return p?.slug !== 'combo-publibags'
-  })
-
-  const marketplaceSubtotal = +marketplaceItems.reduce((s, it) => s + it.price * it.quantity, 0).toFixed(2)
   const investmentAmount = +comboItems.reduce((s, it) => s + it.price * it.quantity, 0).toFixed(2)
   const comboQuantity = comboItems.reduce((s, it) => s + it.quantity, 0)
 
-  // Comisión marketplace: 3% total (1% N1 + 1% N2 + 1% N3)
-  const commission = +(marketplaceSubtotal * 0.03).toFixed(2)
+  // Comisión de red: 3% por nivel sobre el subtotal completo (combo incluido)
+  const commission = +(subtotal * 0.03).toFixed(2)
   const total = subtotal
 
   const orderNumber = 'DM-' + String(2000 + Math.floor(Math.random() * 7999))
@@ -187,63 +182,11 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // ===== Generar comisiones marketplace (3% N1 + 3% N2 + 3% N3) =====
+  // ===== Generar comisiones de red (3% N1 + 3% N2 + 3% N3) =====
+  // Fuente única: lib/commissions.ts (idempotente).
+  // Base = subtotal completo: el combo PubliBags paga comisiones (decisión de negocio).
   try {
-    if (marketplaceSubtotal > 0) {
-      const sponsors = []
-      let current: { sponsorId: string | null } = buyerUser
-      for (let lvl = 1; lvl <= 3; lvl++) {
-        if (!current.sponsorId) break
-        const sponsor = await db.user.findUnique({
-          where: { id: current.sponsorId },
-          select: { id: true, sponsorId: true },
-        })
-        if (!sponsor) break
-        sponsors.push(sponsor)
-        current = sponsor
-      }
-
-      // N1 = sponsors[0], N2 = sponsors[1], N3 = sponsors[2] — 3% cada uno
-      if (sponsors[0]) {
-        await db.commission.create({
-          data: {
-            userId: sponsors[0].id,
-            orderId: order.id,
-            sourceUserId: buyerUser.id,
-            amount: +(marketplaceSubtotal * 0.03).toFixed(2),
-            level: 1,
-            rate: 3,
-            status: 'PENDING',
-          },
-        })
-      }
-      if (sponsors[1]) {
-        await db.commission.create({
-          data: {
-            userId: sponsors[1].id,
-            orderId: order.id,
-            sourceUserId: buyerUser.id,
-            amount: +(marketplaceSubtotal * 0.03).toFixed(2),
-            level: 2,
-            rate: 3,
-            status: 'PENDING',
-          },
-        })
-      }
-      if (sponsors[2]) {
-        await db.commission.create({
-          data: {
-            userId: sponsors[2].id,
-            orderId: order.id,
-            sourceUserId: buyerUser.id,
-            amount: +(marketplaceSubtotal * 0.03).toFixed(2),
-            level: 3,
-            rate: 3,
-            status: 'PENDING',
-          },
-        })
-      }
-    }
+    await createOrderCommissions(db, { orderId: order.id, buyerId: buyerUser!.id, base: subtotal })
   } catch (commissionErr) {
     console.error('[pos/sell] commission error:', commissionErr)
   }

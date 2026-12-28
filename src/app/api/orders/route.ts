@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
       const marketplaceSubtotal = sum(marketplaceLines)
       const investmentAmount = sum(comboLines)
       const comboQuantity = comboLines.reduce((s, l) => s + l.quantity, 0)
-      const commission = +(marketplaceSubtotal * 0.03).toFixed(2)
+      const commission = +(subtotal * 0.03).toFixed(2)
       const total = +subtotal.toFixed(2)
 
       const orderNumber = 'DM-' + randomBytes(4).toString('hex').toUpperCase()
@@ -149,9 +149,11 @@ export async function POST(req: NextRequest) {
         })
       }
 
-      // Comisiones de red (fuente única en lib/commissions.ts, idempotente)
+      // Comisiones de red (fuente única en lib/commissions.ts, idempotente).
+      // Decisión de negocio: el combo PubliBags TAMBIÉN paga comisiones de red,
+      // por eso la base es el subtotal completo (combo incluido).
       const buyer = await tx.user.findUnique({ where: { id: userId } })
-      await createOrderCommissions(tx, { orderId: created.id, buyerId: userId, base: marketplaceSubtotal })
+      await createOrderCommissions(tx, { orderId: created.id, buyerId: userId, base: subtotal })
       // Proveedores de los ítems + dirección de retiro (sucursal principal)
       const supplierIds = [...new Set(marketplaceLines.map((l) => l.supplierId).filter(Boolean))] as string[]
       const suppliers = supplierIds.length
