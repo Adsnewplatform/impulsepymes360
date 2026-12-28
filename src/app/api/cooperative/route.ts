@@ -14,7 +14,10 @@ export async function GET() {
   })
 
   if (!account) {
-    account = await db.cooperativeAccount.create({ data: { userId } })
+    account = await db.cooperativeAccount.create({
+      data: { userId },
+      include: { transactions: { orderBy: { createdAt: 'desc' }, take: 50 } },
+    })
   }
 
   return NextResponse.json(account)

@@ -19,7 +19,7 @@ import {
 import {
   Users, Share2, Copy, Link2, Wallet, TrendingUp, QrCode, Gift,
   CheckCircle2, Plus, Network, DollarSign, Megaphone, ArrowRight,
-  ShoppingBag, Award, Zap, Store, PiggyBank, Bot,
+  ShoppingBag, Award, Zap, Store, PiggyBank, Bot, Recycle,
 } from 'lucide-react'
 import { useAppStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -298,11 +298,9 @@ function TasksTab() {
 
 // ============ COOPERATIVA ============
 function CooperativeTab() {
-  const toast = useAppStore((s) => s.toast)
+  const setModule = useAppStore((s) => s.setModule)
   const [account, setAccount] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [depositOpen, setDepositOpen] = useState(false)
-  const [amount, setAmount] = useState('')
 
   const fetchAccount = useCallback(async () => {
     try {
@@ -314,24 +312,10 @@ function CooperativeTab() {
 
   useEffect(() => { fetchAccount() }, [fetchAccount])
 
-  const deposit = async () => {
-    const amt = parseFloat(amount)
-    if (!amt || amt <= 0) { toast('Monto inválido', 'error'); return }
-    try {
-      const res = await fetch('/api/cooperative/deposit', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: amt, description: 'Aporte desde backoffice' }),
-      })
-      if (!res.ok) throw new Error()
-      toast(`Aporte de ${fmtUsd(amt)} registrado`, 'success')
-      setAmount(''); setDepositOpen(false); fetchAccount()
-    } catch { toast('Error al depositar', 'error') }
-  }
-
   if (loading) return <Card><CardContent className="p-8 text-center text-muted-foreground">Cargando cooperativa…</CardContent></Card>
 
   if (!account) {
-    return <Card><CardContent className="p-8 text-center"><PiggyBank className="size-12 mx-auto text-muted-foreground mb-3" /><p className="font-medium">Aún no tienes cuenta cooperativa</p><p className="text-sm text-muted-foreground mt-1">Haz tu primer aporte para activar tu cuenta y participar del resultado de la cooperativa.</p><Button className="mt-4" onClick={() => setDepositOpen(true)}><Plus className="size-4 mr-1.5" /> Hacer aporte</Button></CardContent></Card>
+    return <Card><CardContent className="p-8 text-center"><PiggyBank className="size-12 mx-auto text-muted-foreground mb-3" /><p className="font-medium">Aún no tienes cuenta cooperativa</p><p className="text-sm text-muted-foreground mt-1">Haz tu primer aporte en materiales para activar tu cuenta y ganar el 5% mensual compuesto.</p><Button className="mt-4" onClick={() => setModule('cooperativa')}><Recycle className="size-4 mr-1.5" /> Aportar materiales</Button></CardContent></Card>
   }
 
 
@@ -343,32 +327,19 @@ function CooperativeTab() {
           <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-center">
             <p className="text-xs text-muted-foreground">Saldo disponible</p>
             <p className="text-4xl font-bold mt-1 text-emerald-700">{fmtUsd(account.balance)}</p>
-            <p className="text-xs text-muted-foreground mt-1">Rendimiento <strong>variable según resultado publicado</strong></p>
+            <p className="text-xs text-muted-foreground mt-1">Rendimiento <strong>5% mensual compuesto</strong> · aportes solo en materiales</p>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div className="text-center"><p className="text-xs text-muted-foreground">Total aportado</p><p className="font-bold text-emerald-600">{fmtUsd(account.totalContributed)}</p></div>
             <div className="text-center"><p className="text-xs text-muted-foreground">Total ganado</p><p className="font-bold text-amber-600">{fmtUsd(account.totalEarned)}</p></div>
-            <div className="text-center"><p className="text-xs text-muted-foreground">Rendimiento</p><p className="font-bold text-purple-600">Variable</p></div>
+            <div className="text-center"><p className="text-xs text-muted-foreground">Rendimiento</p><p className="font-bold text-purple-600">5% mensual compuesto</p></div>
           </div>
           <div className="flex gap-2">
-            <Button className="flex-1" onClick={() => setDepositOpen(true)}><Plus className="size-4 mr-1.5" /> Hacer aporte</Button>
+            <Button className="flex-1" onClick={() => setModule('cooperativa')}><Recycle className="size-4 mr-1.5" /> Aportar materiales</Button>
           </div>
+          <p className="text-[11px] text-muted-foreground text-center">La cooperativa recibe aportes únicamente en materiales reciclados (botellas, aluminio, cobre). Nunca en dinero.</p>
         </CardContent>
       </Card>
-
-      <Dialog open={depositOpen} onOpenChange={setDepositOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Hacer aporte de capital</DialogTitle></DialogHeader>
-          <div className="space-y-3 py-2">
-            <p className="text-sm text-muted-foreground">Tu aporte participa del resultado publicado de la cooperativa (no garantizado). Retiro disponible después de 5 años.</p>
-            <Input type="number" placeholder="Monto en USD" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDepositOpen(false)}>Cancelar</Button>
-            <Button onClick={deposit}>Confirmar aporte</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

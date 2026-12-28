@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/tabs'
 import {
   HandCoins, TrendingUp, Wallet, DollarSign, Plus, Loader2,
-  PiggyBank, Gift, CheckCircle2, Share2, Copy, Link2, Award,
+  PiggyBank, Gift, CheckCircle2, Share2, Copy, Link2, Award, Recycle,
 } from 'lucide-react'
 import { useAppStore } from '@/lib/store'
 
@@ -129,11 +129,9 @@ function CapitalTab() {
 }
 
 function CooperativaTab() {
-  const toast = useAppStore((s) => s.toast)
+  const setModule = useAppStore((s) => s.setModule)
   const [account, setAccount] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [depositOpen, setDepositOpen] = useState(false)
-  const [depositAmount, setDepositAmount] = useState('')
 
   const fetchAccount = useCallback(async () => {
     setLoading(true)
@@ -141,16 +139,6 @@ function CooperativaTab() {
     catch { setAccount(null) } finally { setLoading(false) }
   }, [])
   useEffect(() => { fetchAccount() }, [fetchAccount])
-
-  const deposit = async () => {
-    const amount = parseFloat(depositAmount)
-    if (!amount || amount <= 0) { toast('Monto inválido', 'error'); return }
-    try {
-      const res = await fetch('/api/cooperative/deposit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount }) })
-      const d = await res.json(); if (!res.ok) { toast(d.error || 'Error', 'error'); return }
-      toast(`Aporte de ${fmtUsd(amount)} registrado`, 'success'); setDepositOpen(false); setDepositAmount(''); fetchAccount()
-    } catch { toast('Error', 'error') }
-  }
 
   if (loading || !account) return <Skeleton className="h-64" />
 
@@ -160,7 +148,7 @@ function CooperativaTab() {
         <div className="bg-gradient-to-r from-primary to-accent p-6 text-primary-foreground">
           <p className="text-sm opacity-90">Balance cooperativa</p>
           <p className="text-4xl font-bold mt-1">{fmtUsd(account.balance)}</p>
-          <p className="text-xs opacity-75 mt-2">Rendimiento variable según resultado publicado</p>
+          <p className="text-xs opacity-75 mt-2">Rendimiento: 5% mensual compuesto · aportes solo en materiales</p>
         </div>
         <CardContent className="p-4">
           <div className="grid grid-cols-3 gap-3 text-center text-sm">
@@ -170,14 +158,8 @@ function CooperativaTab() {
           </div>
         </CardContent>
       </Card>
-      <Button className="w-full" onClick={() => setDepositOpen(true)}><Plus className="size-4 mr-1" /> Aportar capital</Button>
-      <Dialog open={depositOpen} onOpenChange={setDepositOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Aportar capital</DialogTitle><DialogDescription>Ingresa el monto</DialogDescription></DialogHeader>
-          <div><Label>Monto (USD)</Label><Input type="number" value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)} placeholder="100.00" /></div>
-          <DialogFooter><Button variant="outline" onClick={() => setDepositOpen(false)}>Cancelar</Button><Button onClick={deposit}>Aportar</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <Button className="w-full" onClick={() => setModule('cooperativa')}><Recycle className="size-4 mr-1" /> Aportar materiales (solo materiales, nunca dinero)</Button>
+      <p className="text-xs text-muted-foreground text-center">La cooperativa recibe aportes únicamente en materiales reciclados: botellas, aluminio y cobre.</p>
     </div>
   )
 }
