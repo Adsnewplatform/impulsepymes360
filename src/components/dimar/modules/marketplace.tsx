@@ -59,6 +59,7 @@ function AdBanner({ ad }: { ad: Advertisement }) {
 
 export function MarketplaceModule() {
   const setModule = useAppStore((s) => s.setModule)
+  const toast = useAppStore((s) => s.toast)
 
   const [categories, setCategories] = useState<Category[]>([])
   const [selectedCat, setSelectedCat] = useState<string>('all')
@@ -273,6 +274,10 @@ export function MarketplaceModule() {
                 {loading && <Loader2 className="absolute right-8 top-1/2 -translate-y-1/2 size-4 animate-spin text-muted-foreground" />}
                 <MicButton
                   onText={(t) => setSearch(t)}
+                  onUnsupported={() => toast('Tu navegador no permite dictar aquí. Usa el micrófono de tu teclado.', 'info')}
+                  onError={(r) => {
+                    if (r === 'not-allowed' || r === 'service-not-allowed') toast('Activa el permiso del micrófono para buscar hablando.', 'warning')
+                  }}
                   className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
                 />
               </div>
@@ -304,6 +309,10 @@ export function MarketplaceModule() {
             {loading && <Loader2 className="absolute right-8 top-1/2 -translate-y-1/2 size-4 animate-spin text-muted-foreground" />}
             <MicButton
               onText={(t) => setSearch(t)}
+              onUnsupported={() => toast('Tu navegador no permite dictar aquí. Usa el micrófono de tu teclado.', 'info')}
+              onError={(r) => {
+                if (r === 'not-allowed' || r === 'service-not-allowed') toast('Activa el permiso del micrófono para buscar hablando.', 'warning')
+              }}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
             />
           </div>
