@@ -26,7 +26,6 @@ import { useAppStore } from '@/lib/store'
 export function DimaDoorDialog() {
   const currentUser = useAppStore((s) => s.currentUser)
   const setModule = useAppStore((s) => s.setModule)
-  const toast = useAppStore((s) => s.toast)
   const [open, setOpen] = useState(false)
   const [login, setLogin] = useState<{ tab: 'register'; role: 'AFFILIATE' | 'SUPPLIER' } | null>(null)
   const [q, setQ] = useState('')
@@ -134,10 +133,6 @@ export function DimaDoorDialog() {
                   <MicButton
                     onText={(t) => setQ(t)}
                     onFinal={(t) => doSearch(t)}
-                    onUnsupported={() => toast('Tu navegador no permite dictar aquí. Escríbele a Dima o usa el micrófono de tu teclado.', 'info')}
-                    onError={(r) => {
-                      if (r === 'not-allowed' || r === 'service-not-allowed') toast('Activa el permiso del micrófono para hablarle a Dima.', 'warning')
-                    }}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-slate-400 hover:text-teal-300 hover:bg-teal-500/10 transition-colors"
                   />
                 </div>
