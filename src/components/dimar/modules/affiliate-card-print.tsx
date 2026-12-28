@@ -8,9 +8,10 @@ import { Button } from '@/components/ui/button'
 
 /**
  * Tarjeta física Dima imprimible del afiliado.
- * Igual a la que Reciclarte fabrica: negro con borde esmeralda, QR con el
- * enlace de referido del afiliado. Permite imprimir 1 tarjeta o una hoja de 10
- * (2×5 en tamaño real 85.6×54mm, lista para corte).
+ * Igual a la que Reciclarte fabrica: negro con borde esmeralda, Dima (medio
+ * cuerpo) a la izquierda y QR con el enlace de referido del afiliado a la
+ * derecha. Permite imprimir 1 tarjeta o una hoja de 10 (2×5 en tamaño real
+ * 85.6×54mm, lista para corte).
  */
 
 function CardFace({ name, code, url }: { name: string; code: string; url: string }) {
@@ -25,12 +26,11 @@ function CardFace({ name, code, url }: { name: string; code: string; url: string
         color: '#F1F5F9',
         display: 'flex',
         flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'space-between',
         padding: '2.6mm 4mm',
         boxSizing: 'border-box',
         overflow: 'hidden',
         flexShrink: 0,
+        gap: '1.6mm',
       }}
     >
       <div style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -39,8 +39,22 @@ function CardFace({ name, code, url }: { name: string; code: string; url: string
         </span>
         <span style={{ fontSize: '2.1mm', color: '#94A3B8' }}>Dima te ayuda a encontrarlo</span>
       </div>
-      <div style={{ background: '#FFFFFF', padding: '1.2mm', borderRadius: '1.2mm', lineHeight: 0 }}>
-        <QRCode value={url} size={128} style={{ width: '20mm', height: '20mm' }} />
+      <div style={{ display: 'flex', width: '100%', flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'space-between', gap: '3mm' }}>
+        <img
+          src="/images/dima/dima-card.jpg"
+          alt="Dima"
+          style={{
+            height: '100%',
+            width: '26mm',
+            objectFit: 'cover',
+            borderRadius: '1.8mm',
+            border: '0.3mm solid #1E293B',
+            flexShrink: 0,
+          }}
+        />
+        <div style={{ background: '#FFFFFF', padding: '1.2mm', borderRadius: '1.2mm', lineHeight: 0, flexShrink: 0 }}>
+          <QRCode value={url} size={128} style={{ width: '20mm', height: '20mm' }} />
+        </div>
       </div>
       <div style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center', fontSize: '2.2mm' }}>
         <span style={{ fontWeight: 600, maxWidth: '55mm', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
