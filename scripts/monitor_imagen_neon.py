@@ -3,7 +3,7 @@
 import urllib.request, time, sys
 
 URL = 'https://dimarclub.com/images/dima/dima-card.jpg'
-TARGET_SIZE = 141068
+TARGET_SIZE = 357339
 
 for i in range(20):
     try:
