@@ -100,7 +100,7 @@ export function MicButton({
   onUnsupported,
   onError,
   className,
-}: VoiceCallbacks & { className?: string }) {
+}: VoiceCallbacks & { onUnsupported?: () => void; className?: string }) {
   const cb: VoiceCallbacks = { onText, onFinal, onError }
   const { listening, supported, start, stop } = useVoiceSearch(cb)
 
