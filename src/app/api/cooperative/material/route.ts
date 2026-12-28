@@ -90,8 +90,25 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ account: updatedAccount, transaction: tx, materialValue: totalAmount, folio }, { status: 201 })
 }
 
-// Listar precios de materiales (público)
+// Precios por defecto (referencia chatarra Ecuador; la admin los ajusta desde el panel Admin)
+const DEFAULT_PRICES = [
+  { materialType: 'COPPER', name: 'Cobre', unitPrice: 4.45, unit: 'libra' },
+  { materialType: 'ALUMINUM', name: 'Aluminio', unitPrice: 0.5, unit: 'libra' },
+  { materialType: 'BOTTLE_SMALL', name: 'Botella pequeña', unitPrice: 0.05, unit: 'unidad' },
+  { materialType: 'BOTTLE_LARGE', name: 'Botella 1L', unitPrice: 0.1, unit: 'unidad' },
+]
+
+// Listar precios de materiales (público). Si la tabla está vacía, sembrar los
+// precios por defecto UNA sola vez (idempotente, patrón ensureDimaCardPacks).
 export async function GET() {
-  const prices = await db.materialPrice.findMany({ where: { active: true }, orderBy: { name: 'asc' } })
+  let prices = await db.materialPrice.findMany({ where: { active: true }, orderBy: { name: 'asc' } })
+  if (prices.length === 0) {
+    try {
+      await db.materialPrice.createMany({ data: DEFAULT_PRICES })
+    } catch (seedErr) {
+      console.error('[cooperative/material] seed precios:', seedErr)
+    }
+    prices = await db.materialPrice.findMany({ where: { active: true }, orderBy: { name: 'asc' } })
+  }
   return NextResponse.json(prices)
 }
