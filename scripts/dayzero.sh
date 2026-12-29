@@ -17,11 +17,15 @@ CODE=$(curl -s -b "$JAR" -c "$JAR" -o /dev/null -w "%{http_code}" \
   --data-urlencode "password=dimar123" \
   --data-urlencode "json=true")
 if [ "$CODE" != "200" ] && [ "$CODE" != "302" ]; then echo "LOGIN FALLO HTTP $CODE"; exit 1; fi
-echo "login ok (HTTP $CODE)"
+echo "login ok (HTTP $CODE)" >&2
 
 if [ "$ACTION" = "reset" ]; then
   NET="${2:-false}"
-  BODY="{\"action\":\"reset\",\"confirm\":\"DIA-CERO-CONFIRMADO\",\"network\":$NET}"
+  WIPE="${3:-false}"
+  BODY="{\"action\":\"reset\",\"confirm\":\"DIA-CERO-CONFIRMADO\",\"network\":$NET,\"wipe\":$WIPE}"
+elif [ "$ACTION" = "backup" ]; then
+  WIPE="${2:-false}"
+  BODY="{\"action\":\"backup\",\"wipe\":$WIPE}"
 else
   BODY="{\"action\":\"$ACTION\"}"
 fi
