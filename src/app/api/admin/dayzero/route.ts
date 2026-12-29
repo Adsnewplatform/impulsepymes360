@@ -56,6 +56,7 @@ export async function POST(req: NextRequest) {
     const hitsByCode = await db.refHit.groupBy({ by: ['code'], _count: { code: true }, orderBy: { _count: { code: 'desc' } }, take: 15 })
     return NextResponse.json({
       ok: true,
+      version: 2,
       inventory: {
         refHits,
         hitsByCode: hitsByCode.map((h) => ({ code: h.code, count: h._count.code })),
@@ -107,12 +108,13 @@ export async function POST(req: NextRequest) {
       const cartItems = await tx.cartItem.deleteMany()
       const carts = await tx.cart.deleteMany()
       const refHits = await tx.refHit.deleteMany()
+      const applications = await tx.application.deleteMany()
       let networkCleared = 0
       if (network) {
         const up = await tx.user.updateMany({ data: { sponsorId: null } })
         networkCleared = up.count
       }
-      return { commissions, payments, orderItems, orders, deliveries, cartItems, carts, refHits, networkCleared }
+      return { commissions, payments, orderItems, orders, deliveries, cartItems, carts, refHits, applications, networkCleared }
     })
 
     return NextResponse.json({
@@ -127,6 +129,7 @@ export async function POST(req: NextRequest) {
         carritos: result.carts.count,
         lineasDeCarrito: result.cartItems.count,
         escaneos: result.refHits.count,
+        postulaciones: result.applications.count,
         redPuestaACero: network,
       },
       conservado: ['usuarios', 'proveedores', 'productos', 'categorías', 'ofertas', 'banners', 'ajustes', 'códigos de afiliado (affiliateCode)'],
