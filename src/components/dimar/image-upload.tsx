@@ -22,8 +22,8 @@ interface OptimizeResponse {
 }
 
 export interface ImageUploadProps {
-  /** URL actual (valor controlado) */
-  value?: string
+  /** URL actual (valor controlado). Acepta null (ej. campo vacío en BD) y se normaliza a "" */
+  value?: string | null
   /** Callback que recibe la URL final (subida o pegada) */
   onChange: (url: string) => void
   /** Etiqueta opcional */
@@ -103,12 +103,14 @@ function formatBytes(bytes: number): string {
  * - Input alternativo para pegar una URL de imagen directamente.
  */
 export function ImageUpload({
-  value = '',
+  value,
   onChange,
   label,
   className,
   maxWidth = 1600,
 }: ImageUploadProps) {
+  // Normalización defensiva: null/undefined (campos vacíos en BD) → ""
+  const safeValue = value ?? ''
   const toast = useAppStore((s) => s.toast)
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
@@ -170,7 +172,7 @@ export function ImageUpload({
 
   /** Optimiza una URL externa pegada (ej. postimg.cc) con Sharp en el servidor */
   const optimizeExternalUrl = useCallback(async () => {
-    if (!value.startsWith('http')) return
+    if (!safeValue.startsWith('http')) return
     setOptimizing(true)
     setError(null)
     try {
@@ -230,18 +232,18 @@ export function ImageUpload({
     resetInput()
   }
 
-  const isExternalUrl = value.startsWith('http')
-  const isOurMedia = value.startsWith('/api/media/')
+  const isExternalUrl = safeValue.startsWith('http')
+  const isOurMedia = safeValue.startsWith('/api/media/')
 
   return (
     <div className={cn('grid gap-1.5', className)}>
       {label && <label className="text-sm font-medium text-foreground">{label}</label>}
 
-      {value && !uploading ? (
+      {safeValue && !uploading ? (
         <div className="rounded-lg border bg-card overflow-hidden">
           <div className="relative group">
             <img
-              src={value}
+              src={safeValue}
               alt="Vista previa"
               className="w-full max-h-40 object-cover"
               onError={(e) => {
@@ -266,7 +268,7 @@ export function ImageUpload({
                   Optimizada: {formatBytes(sizeInfo.before)} → {formatBytes(sizeInfo.after)}
                 </span>
               ) : (
-                value.length > 50 ? '…' + value.slice(-45) : value
+                safeValue.length > 50 ? '…' + safeValue.slice(-45) : safeValue
               )}
             </span>
             <span className="flex items-center gap-2 shrink-0">
@@ -354,7 +356,7 @@ export function ImageUpload({
         </div>
         <input
           type="url"
-          value={value && value.startsWith('http') ? value : ''}
+          value={safeValue.startsWith('http') ? safeValue : ''}
           onChange={(e) => {
             onChange(e.target.value)
             setError(null)

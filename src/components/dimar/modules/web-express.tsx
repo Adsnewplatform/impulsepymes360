@@ -1045,24 +1045,26 @@ export function WebExpressModule() {
       setDirty(false)
       return
     }
-    // Usar publicData si disponible (ya parseado), sino parsear del selected
+    // Usar publicData si disponible (ya parseado), sino parsear del selected.
+    // Coerción defensiva: la API pública devuelve el registro crudo y los campos
+    // opcionales llegan como null; null en un input controlado rompe el editor.
     const base =
       publicData?.site?.id === selected.id
         ? publicData.site
         : toPreviewSite(selected)
     setForm({
-      template: base.template,
-      primaryColor: base.primaryColor,
-      accentColor: base.accentColor,
-      heroTitle: base.heroTitle,
-      heroSubtitle: base.heroSubtitle,
-      heroImageUrl: base.heroImageUrl,
-      heroVideoUrl: base.heroVideoUrl,
-      aboutText: base.aboutText,
-      contactEmail: base.contactEmail,
-      contactPhone: base.contactPhone,
-      contactWhatsapp: base.contactWhatsapp,
-      contactAddress: base.contactAddress,
+      template: base.template || 'modern',
+      primaryColor: base.primaryColor || '#0d9488',
+      accentColor: base.accentColor || '#d97706',
+      heroTitle: base.heroTitle ?? '',
+      heroSubtitle: base.heroSubtitle ?? '',
+      heroImageUrl: base.heroImageUrl ?? '',
+      heroVideoUrl: base.heroVideoUrl ?? '',
+      aboutText: base.aboutText ?? '',
+      contactEmail: base.contactEmail ?? '',
+      contactPhone: base.contactPhone ?? '',
+      contactWhatsapp: base.contactWhatsapp ?? '',
+      contactAddress: base.contactAddress ?? '',
       businessHours: base.businessHours ?? { ...EMPTY_HOURS },
       socialLinks: base.socialLinks ?? { ...EMPTY_SOCIAL },
       metaTitle: safeStr(selected.metaTitle),
