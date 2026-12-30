@@ -52,6 +52,9 @@ export function BannerCarousel({
 }: BannerCarouselProps) {
   const [activeIdx, setActiveIdx] = useState(0)
   const [paused, setPaused] = useState(false)
+  /** El usuario pidió reducir movimientos (accesibilidad SO/Chrome): rotamos igual
+   *  pero SIN animación (cambio instantáneo de slide, sin fade). */
+  const [reducedMotion, setReducedMotion] = useState(false)
   /** URLs de imagen que ya terminaron de cargar (para el fade-in) */
   const [loadedSrcs, setLoadedSrcs] = useState<Set<string>>(new Set())
   const touchStartX = useRef<number | null>(null)
@@ -90,12 +93,20 @@ export function BannerCarousel({
     ),
   )
 
-  // Auto-rotate con setTimeout (permite duración distinta por slide)
+  // Detectar prefers-reduced-motion (cambios en vivo incluidos)
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const apply = () => setReducedMotion(mq.matches)
+    apply()
+    mq.addEventListener?.('change', apply)
+    return () => mq.removeEventListener?.('change', apply)
+  }, [])
+
+  // Auto-rotate con setTimeout (permite duración distinta por slide).
+  // NOTA: con prefers-reduced-motion NO se desactiva la rotación (antes el
+  // carrusel quedaba clavado en el primer banner); solo se quita la animación.
   useEffect(() => {
     if (paused || banners.length <= 1) return
-    // Respeta prefers-reduced-motion: si el usuario lo pide, no auto-rotate
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (prefersReduced) return
 
     const id = setTimeout(next, slideMs)
     return () => clearTimeout(id)
@@ -147,7 +158,8 @@ export function BannerCarousel({
             <div
               key={banner.id}
               className={cn(
-                'absolute inset-0 transition-opacity duration-700',
+                'absolute inset-0 transition-opacity',
+                reducedMotion ? 'duration-0' : 'duration-700',
                 isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
               )}
               aria-hidden={!isActive}
